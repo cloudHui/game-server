@@ -37,6 +37,8 @@ public final class DiffSideToolbar {
      *            生成 GD
      * @param copyArchive
      *            复制归档
+     * @param rebuildArchive
+     *            重建异常归档
      * @param clearCurr
      *            清空当前目录
      * @param buttonHook
@@ -44,7 +46,7 @@ public final class DiffSideToolbar {
      * @return 顶栏
      */
     public static JPanel build(Runnable reload, Runnable pullChanged, Runnable generateGd, Runnable copyArchive,
-        Runnable clearCurr, ButtonHook buttonHook) {
+        Runnable rebuildArchive, Runnable clearCurr, ButtonHook buttonHook) {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 6));
         bar.setOpaque(true);
         bar.setBackground(ViewUi.STATUS);
@@ -60,6 +62,7 @@ public final class DiffSideToolbar {
         sep(bar);
         bar.add(ViewUi.hint("归档"));
         bar.add(btn("复制", copyArchive, buttonHook));
+        bar.add(btn("重建归档 GD", rebuildArchive, buttonHook));
         bar.add(ViewUi.danger(btn("清空", clearCurr, buttonHook)));
         return bar;
     }

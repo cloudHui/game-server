@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /** 文本子进程执行选项。 */
 public final class ProcessOptions {
@@ -18,6 +19,8 @@ public final class ProcessOptions {
     File inputFile;
     boolean discardError;
     long timeoutMillis;
+    /** 可选停止条件；当前支持 Windows CMD 的进程树清理。 */
+    BooleanSupplier stopWhen;
 
     /** @param value 工作目录，可空 @return 当前选项 */
     public ProcessOptions workDirectory(File value) {
@@ -55,6 +58,11 @@ public final class ProcessOptions {
         return this;
     }
 
+    /** @param value 停止条件，可空；执行器定期检查 @return 当前选项 */
+    public ProcessOptions stopWhen(BooleanSupplier value) {
+        stopWhen = value;
+        return this;
+    }
     /** @param value 超时毫秒；小于等于 0 表示不限制 @return 当前选项 */
     public ProcessOptions timeoutMillis(long value) {
         timeoutMillis = value;

@@ -2,6 +2,7 @@ package com.gamer.data.limit;
 
 import java.io.File;
 
+import com.gamer.data.file.utils.SysFiles;
 import com.gamer.data.message.Util;
 
 /**
@@ -109,7 +110,7 @@ public class LimitPathUtil {
      */
     public static File resolveStrategyToolBaseDirFromCurrDir() {
         // 当前工作目录
-        File currDir = new File(System.getProperty("user.dir"));
+        File currDir = SysFiles.workDir();
         // 无父目录则返回自身
         if (currDir.getParentFile() == null) {
             return currDir;

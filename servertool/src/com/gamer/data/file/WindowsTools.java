@@ -4,6 +4,9 @@ import java.awt.BorderLayout;
 import java.awt.Container;
 import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
@@ -27,6 +30,7 @@ import java.util.logging.Logger;
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
@@ -41,14 +45,25 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 
 import com.gamer.data.file.analysis.AuthTokenPanel;
+import com.gamer.data.file.client.download.ClientDownloader;
 import com.gamer.data.file.client.gd.ClientGdPanel;
 import com.gamer.data.file.cmd.CmdPanel;
+import com.gamer.data.file.config.ConfigFiles;
+import com.gamer.data.file.config.DbConfig;
+import com.gamer.data.file.config.HolidayConfig;
 import com.gamer.data.file.config.PathConfig;
+import com.gamer.data.file.config.RedisConfig;
+import com.gamer.data.file.config.ScriptConfig;
+import com.gamer.data.file.config.SshConfig;
+import com.gamer.data.file.config.SyncConfig;
 import com.gamer.data.file.db.BrowseModule;
 import com.gamer.data.file.module.FilePreviewModule;
 import com.gamer.data.file.module.GdPreviewModule;
+import com.gamer.data.file.script.ScriptPanel;
 import com.gamer.data.file.search.SearchKeyDispatcher;
 import com.gamer.data.file.search.SearchPanel;
+import com.gamer.data.file.sync.SyncPanel;
+import com.gamer.data.file.task.TaskFields;
 import com.gamer.data.file.task.TaskPanel;
 import com.gamer.data.file.tree.Collapse;
 import com.gamer.data.file.tree.Renderer;
@@ -59,7 +74,7 @@ import com.gamer.data.ui.ViewUi;
 
 /**
  * 高级文件管理器主窗口：目录树、文件列表、GD 预览与拖放。
- * 目录树 / CMD 默认配置见 {@link com.gamer.data.file.config.PathConfig}；运行时追加仅内存，见 {@link CmdPanel}。
+ * 配置在 Desktop/work/tool/config，窗口底部可重载。
  */
 public class WindowsTools extends JFrame {
     private static final long serialVersionUID = 1L;
@@ -107,6 +122,8 @@ public class WindowsTools extends JFrame {
 
     /** 数据库浏览 Module（首次打开「数据库」Tab 时懒加载） */
     private BrowseModule browseModule;
+    /** 重载结果。 */
+    private JLabel reloadStatus;
 
     /** 抑制树选中同步搜索范围（重置过程由 TreeReset 显式 setScope） */
     private boolean suppressScopeSync;
@@ -348,11 +365,12 @@ public class WindowsTools extends JFrame {
      * 初始化窗口标题、尺寸与主功能页签布局。
      */
     private void initUI() {
-        setTitle("文件管理器-GD文件拖放支持");
+        setTitle("桌面工具");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
-        int width = Math.min((int)(screenSize.width * 0.62), 1180);
+        // 任务页三卡要同时露出 resin 勾选和客户端序号框，默认再宽一截
+        int width = Math.min((int)(screenSize.width * 0.72), 1360);
         int height = (int)(screenSize.height * 0.6);
 
         setSize(width, height);
@@ -364,6 +382,7 @@ public class WindowsTools extends JFrame {
 
         createRightPanel();
         mainContainer.add(rightTabbedPane, BorderLayout.CENTER);
+        mainContainer.add(reloadBar(), BorderLayout.SOUTH);
         installSearchKeyDispatcher();
     }
 
@@ -593,13 +612,72 @@ public class WindowsTools extends JFrame {
 
         rightTabbedPane.addTab("数据库", new JPanel());
         rightTabbedPane.addTab("analysis", AuthTokenPanel.create());
+        rightTabbedPane.addTab(ScriptPanel.TAB_TITLE, ScriptPanel.create());
 
         rightTabbedPane.setSelectedIndex(0);
         initRootTabListener();
     }
 
     /**
-     * 启动时把 {@link PathConfig#INITIAL_PATHS} 中存在的目录全部挂到树根下。
+     * 底部重载条。配置目录固定在桌面工具文件夹下。
+     *
+     * @return 底栏
+     */
+    private JPanel reloadBar() {
+        JButton button = new JButton("重载配置");
+        button.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                reloadConfig();
+            }
+        });
+        reloadStatus = new JLabel(" ");
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        bar.setOpaque(false);
+        bar.add(button);
+        bar.add(new JLabel(ConfigFiles.dir().getAbsolutePath()));
+        bar.add(reloadStatus);
+        return bar;
+    }
+
+    /**
+     * 重新读取各 txt，并刷新目录树、命令下拉、库连接、脚本和任务页。
+     */
+    private void reloadConfig() {
+        try {
+            PathConfig.load();
+            DbConfig.load();
+            SshConfig.load();
+            SyncConfig.load();
+            ScriptConfig.load();
+            RedisConfig.load();
+            HolidayConfig.load();
+            ClientDownloader.load();
+            reloadTree();
+            CmdPanel.reloadLists();
+            if (browseModule != null) {
+                browseModule.reloadConnections();
+            }
+            ScriptPanel.reloadFromConfig();
+            TaskFields.reloadFromConfig();
+            SyncPanel.reloadFromConfig();
+            reloadStatus.setText("已重载");
+        } catch (RuntimeException ex) {
+            reloadStatus.setText(ex.getMessage());
+        }
+    }
+
+    /**
+     * 按当前目录列表重挂左侧树。
+     */
+    private void reloadTree() {
+        rootNode.removeAllChildren();
+        pathNodes.clear();
+        loadInitialPaths();
+    }
+
+    /**
+     * 启动时把 PathConfig.INITIAL_PATHS 中存在的目录全部挂到树根下。
      */
     private void loadInitialPaths() {
         for (String pathStr : PathConfig.INITIAL_PATHS) {
@@ -623,6 +701,7 @@ public class WindowsTools extends JFrame {
         String absPath = directory.getAbsolutePath();
         if (!PathConfig.INITIAL_PATHS.contains(absPath)) {
             PathConfig.INITIAL_PATHS.add(absPath);
+            PathConfig.save();
         }
 
         DefaultMutableTreeNode dirNode = new DefaultMutableTreeNode(directory);

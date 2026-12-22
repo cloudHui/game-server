@@ -2,6 +2,7 @@ package com.gamer.data.file.cmd;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -24,6 +26,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
 import com.gamer.data.file.config.PathConfig;
+import com.gamer.data.file.utils.SysFiles;
 import com.gamer.data.file.job.Pipe;
 import com.gamer.data.file.mcp.McpPanel;
 import com.gamer.data.task.BackgroundTasks;
@@ -50,8 +53,6 @@ public final class CmdPanel {
     public static final String DOCUMENT = PathConfig.DOCUMENT_DIR;// 文档目录
     public static final String COMMON = PathConfig.COMMON_DIR;// 公共代码目录
     public static final String COMMON_PROTO = PathConfig.COMMON_PROTO_DIR;// 公共协议目录
-    /** Server 工程根目录 */
-    public static final String SERVER_ROOT = PathConfig.SERVER_DIR;
 
     /** 待执行队列。 */
     private static final List<CmdTask> pendingTasks = new ArrayList<>();
@@ -96,16 +97,22 @@ public final class CmdPanel {
         }
     }
 
-    /** 一键执行时的协议任务顺序。 */
-    private static final CmdShortcut[] PROTOCOL = {
-        new CmdShortcut("生成 opcode", BIN, CALL_OPCODE_JAVA_BAT, "Opcode"),
-        new CmdShortcut("生成协议", BIN, CALL_PROTOC_JAVA_BAT, "协议"),
-        new CmdShortcut("打包协议", COMMON_PROTO, ANT, "打协议"),
-        new CmdShortcut("打包 common", COMMON, ANT, "打Common")};
+    /** 协议区的单步快捷按钮。 */
+    private static final CmdShortcut OPCODE_GEN = new CmdShortcut("生成 opcode", BIN, CALL_OPCODE_JAVA_BAT, "Opcode");
+    private static final CmdShortcut PROTO_GEN = new CmdShortcut("生成协议", BIN, CALL_PROTOC_JAVA_BAT, "协议");
+    private static final CmdShortcut COMMON_BUILD = new CmdShortcut("打包 common", COMMON, ANT, "打Common");
+
+    /** 协议区按钮展示顺序（含可单独点击的「打包协议」）。 */
+    private static final CmdShortcut[] PROTOCOL = {OPCODE_GEN, PROTO_GEN, COMMON_BUILD};
+
+    /**
+     * 一键执行时的协议任务顺序。 protoc_java.bat 内部已执行 ant release 并把 common-proto.jar 拷到 common/lib，
+     * 因此一键不再重复「打包协议」，避免对巨型生成类做第二次全量编译。
+     */
+    private static final CmdShortcut[] PROTOCOL_BATCH = {OPCODE_GEN, PROTO_GEN, COMMON_BUILD};
 
     /** 常用快捷。默认页看 defaultSelected。 */
-    private static final CmdShortcut[] QUICK = {
-        new CmdShortcut("执行 CodeTool", SERVER, JAVA_JAR_CODE_TOOL, "CodeTool"),
+    private static final CmdShortcut[] QUICK = {new CmdShortcut("执行 CodeTool", SERVER, JAVA_JAR_CODE_TOOL, "CodeTool"),
         new CmdShortcut("更新 bin", BIN, SVN_UPDATE, "更新Bin", true),
         new CmdShortcut("更新 GD/文档", DOCUMENT, SVN_UPDATE, "更新文档")};
 
@@ -181,12 +188,8 @@ public final class CmdPanel {
         taskLogTabs = ViewUi.logTabs();
         cmdPanel = new JPanel(new BorderLayout(8, 8));
         ViewUi.page(cmdPanel);
-        cmdPanel.add(buildNorthPanel(), BorderLayout.NORTH);
-        JPanel center = new JPanel(new BorderLayout(8, 8));
-        center.setOpaque(false);
         taskLogTabs.addChangeListener(e -> syncCustomInputs());
-        center.add(taskLogTabs, BorderLayout.CENTER);
-        cmdPanel.add(center, BorderLayout.CENTER);
+        cmdPanel.add(ViewUi.splitH(ViewUi.scroll(buildNorthPanel()), taskLogTabs, 0.4), BorderLayout.CENTER);
         cmdPanel.add(Logs.execBar(taskLogTabs, "快捷按钮切到对应页签并执行；底部「执行」复跑当前页。", "[SYSTEM] 已手动清空当前任务日志"),
             BorderLayout.SOUTH);
         Logs.attachCmd(taskLogTabs, cmdPanel);
@@ -198,8 +201,8 @@ public final class CmdPanel {
     private static void initializeFixedTaskLogs() {
         TaskLogView selected = null;
         for (CmdShortcut item : QUICK) {
-            TaskLogView view = Logs.bindLogView(item.logKey, tabLabel(new File(item.path), item.command, item.shortName),
-                false);
+            TaskLogView view =
+                Logs.bindLogView(item.logKey, tabLabel(new File(item.path), item.command, item.shortName), false);
             view.executeAction = () -> enqueueValidatedCommand(item.path, item.command, null, null, false, false);
             if (item.defaultSelected) {
                 selected = view;
@@ -213,7 +216,7 @@ public final class CmdPanel {
     }
 
     /**
-     * 上方：快捷卡片 + 自定义路径/命令条。
+     * 左侧卡片按内容高度紧凑排列，自定义输入紧跟快捷按钮。
      *
      * @return 北区
      */
@@ -223,22 +226,21 @@ public final class CmdPanel {
         refillCmdPathCombo(null);
         refillCommandCombo(null);
 
-        JPanel north = new JPanel(new BorderLayout(0, 8));
-        north.setOpaque(false);
-        north.add(buildQuickCards(), BorderLayout.CENTER);
-        north.add(buildCustomBar(), BorderLayout.SOUTH);
-        return north;
+        return ViewUi.stack(buildQuickCards(), buildCustomBar());
     }
 
     private static void setupCombo(JComboBox<String> combo) {
         combo.setEditable(true);
         combo.setFont(ViewUi.FONT);
+        // 下拉候选中的长路径、长命令不能撑宽整张卡片，文本在编辑框内横向滚动。
+        combo.setPreferredSize(new Dimension(260, 26));
+        combo.setMinimumSize(new Dimension(0, 26));
         ViewUi.popupOnClick(combo);
     }
 
     /** 一张通栏：常用 / 协议 / MCP 各一行。测服/下载/端口在「任务」页。 */
     private static JPanel buildQuickCards() {
-        return ViewUi.card("快捷", ViewUi.stack(btnRow("常用", quickButtons()), btnRow("协议", protocolButtons()),
+        return ViewUi.compactCard("快捷", ViewUi.stack(btnRow("常用", quickButtons()), btnRow("协议", protocolButtons()),
             btnRow("MCP", McpPanel.buttons())));
     }
 
@@ -255,7 +257,7 @@ public final class CmdPanel {
         Component[] items = new Component[buttons.length + 1];
         items[0] = ViewUi.label(title);
         System.arraycopy(buttons, 0, items, 1, buttons.length);
-        return ViewUi.row(items);
+        return ViewUi.row(4, 0, items);
     }
 
     private static Component[] quickButtons() {
@@ -280,7 +282,7 @@ public final class CmdPanel {
     }
 
     /**
-     * 自定义 CMD：仅自定义页可改路径和命令。
+     * 自定义 CMD 分两排：路径与选择目录在上，命令独占下一排。
      *
      * @return 条
      */
@@ -291,7 +293,7 @@ public final class CmdPanel {
         JPanel fields = new JPanel(new GridBagLayout());
         fields.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(0, 4, 0, 4);
+        gbc.insets = new Insets(0, 4, 4, 4);
         gbc.gridy = 0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
@@ -304,13 +306,15 @@ public final class CmdPanel {
         gbc.gridx = 2;
         gbc.weightx = 0;
         fields.add(chooseDirButton, gbc);
-        gbc.gridx = 3;
+        gbc.gridy = 1;
+        gbc.gridx = 0;
         fields.add(ViewUi.label("命令"), gbc);
-        gbc.gridx = 4;
+        gbc.gridx = 1;
+        gbc.gridwidth = 2;
         gbc.weightx = 1;
         fields.add(commandComboBox, gbc);
 
-        return ViewUi.card("自定义 CMD（仅「自定义」页可改）", fields);
+        return ViewUi.compactCard("自定义 CMD（仅「自定义」页可改）", fields);
     }
 
     private static void enqueueProtocol(CmdShortcut item, boolean batch) {
@@ -337,17 +341,17 @@ public final class CmdPanel {
         synchronized (Logs.LOCK) {
             index = protocolBatchIndex;
         }
-        if (index < 0 || index >= PROTOCOL.length) {
+        if (index < 0 || index >= PROTOCOL_BATCH.length) {
             return;
         }
-        enqueueProtocol(PROTOCOL[index], true);
+        enqueueProtocol(PROTOCOL_BATCH[index], true);
     }
 
     /** 处理一键执行任务成功后的下一步。 */
     private static void continueProtocolBatch() {
         synchronized (Logs.LOCK) {
             protocolBatchIndex++;
-            if (protocolBatchIndex >= PROTOCOL.length) {
+            if (protocolBatchIndex >= PROTOCOL_BATCH.length) {
                 endProtocolBatch("成功");
                 return;
             }
@@ -376,7 +380,7 @@ public final class CmdPanel {
     private static void onChooseCmdDirectory() {
         JFileChooser chooser = new JFileChooser();
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        File defaultDir = new File(System.getProperty("user.dir"));
+        File defaultDir = SysFiles.workDir();
         Object selected = pathComboBox.getSelectedItem();
         if (selected != null) {
             defaultDir = new File(selected.toString());
@@ -446,9 +450,8 @@ public final class CmdPanel {
             refillCommandCombo(command);
         }
         String logKey = fixedLogKey == null ? buildLogKey(workDir, command) : fixedLogKey;
-        TaskTabLabel tabLabel =
-            fixedTabTitle == null ? tabLabel(workDir, command, resolveTaskTabText(workDir, command))
-                : Logs.fixedLabel(fixedTabTitle);
+        TaskTabLabel tabLabel = fixedTabTitle == null ? tabLabel(workDir, command, resolveTaskTabText(workDir, command))
+            : Logs.fixedLabel(fixedTabTitle);
         synchronized (Logs.LOCK) {
             CmdTask task = new CmdTask(taskSequence++, workDir, command, logKey, protocolBatchTask);
             pendingTasks.add(task);
@@ -463,8 +466,16 @@ public final class CmdPanel {
     }
 
     /**
-     * 充下拉框并可选中指定路径。
+     * 按 PathConfig 重填工作目录和命令下拉。
      */
+    public static void reloadLists() {
+        if (pathComboBox == null || commandComboBox == null) {
+            return;
+        }
+        refillCmdPathCombo(comboText(pathComboBox));
+        refillCommandCombo(comboText(commandComboBox));
+    }
+
     private static void refillCmdPathCombo(String selectedPath) {
         pathComboBox.removeAllItems();
         for (String p : PathConfig.CMD_PATHS) {
@@ -536,55 +547,85 @@ public final class CmdPanel {
      * 启动单任务执行线程。
      */
     private static void startTaskWorker(CmdTask task) {
-        BackgroundTasks.start("directory-cmd-worker-" + task.id, () -> {
-            return Pipe.runLines(Arrays.asList("cmd", "/c", task.command), task.workDir, null, true, Pipe.cmdCs(),
-                line -> appendTaskLog(task, line));
-        }, new BackgroundTasks.Listener() {
-            @Override
-            public void onStarted(long startMillis) {
-                task.startMillis = startMillis;
-                Logs.markRunning(task.logView, startMillis);
-                appendRunHeader(task, startMillis);
-            }
-
-            @Override
-            public void onSucceeded(int exitCode, long endMillis) {
-                finishTaskSuccess(task, exitCode, endMillis);
-            }
-
-            @Override
-            public void onFailed(Exception error, long endMillis) {
-                finishTaskError(task, error, endMillis);
-            }
-
-            @Override
-            public void onFinished() {
-                releaseTaskAndReschedule(task);
-                if (!task.protocolBatchTask) {
-                    return;
+        // 冲突选择会把进程停住，同目录队列一起卡住。更新命令改成推迟，并在仍弹出选择时结束进程。
+        final String command = SvnUpdate.executable(task.command);
+        final AtomicBoolean stop = new AtomicBoolean();
+        final boolean svnUpdate = SvnUpdate.isUpdate(command);
+        BackgroundTasks.start("directory-cmd-worker-" + task.id,
+            () -> Pipe.runLines(Arrays.asList("cmd", "/c", command), task.workDir, null, true, Pipe.cmdCs(),
+                svnUpdate ? stop::get : null, line -> acceptTaskLine(task, stop, line)),
+            new BackgroundTasks.Listener() {
+                @Override
+                public void onStarted(long startMillis) {
+                    task.startMillis = startMillis;
+                    Logs.markRunning(task.logView, startMillis);
+                    appendRunHeader(task, startMillis);
                 }
-                if (task.errorMessage.isEmpty() && task.exitCode == 0) {
-                    continueProtocolBatch();
-                } else {
-                    stopProtocolBatch();
+
+                @Override
+                public void onSucceeded(int exitCode, long endMillis) {
+                    finishTaskSuccess(task, exitCode, endMillis);
                 }
+
+                @Override
+                public void onFailed(Exception error, long endMillis) {
+                    finishTaskError(task, error, endMillis);
+                }
+
+                @Override
+                public void onFinished() {
+                    releaseTaskAndReschedule(task);
+                    if (!task.protocolBatchTask) {
+                        return;
+                    }
+                    if (task.errorMessage.isEmpty() && task.exitCode == 0) {
+                        continueProtocolBatch();
+                    } else {
+                        stopProtocolBatch();
+                    }
+                }
+            });
+    }
+
+    /** 记下 svn 冲突；选择提示只保留第一行，并要求结束进程。 */
+    private static void acceptTaskLine(CmdTask task, AtomicBoolean stop, String line) {
+        int kind = SvnUpdate.classify(line);
+        if (kind == SvnUpdate.PROMPT) {
+            task.svnConflict = true;
+            if (stop.compareAndSet(false, true)) {
+                task.svnPromptStop = true;
+                appendTaskLog(task, line);
+                appendTaskLog(task, "更新停在冲突选择上，结束本次，后面的任务继续");
             }
-        });
+            return;
+        }
+        if (kind == SvnUpdate.NOTE) {
+            task.svnConflict = true;
+        }
+        appendTaskLog(task, line);
     }
 
     /** 进程已结束：只写日志，释放槽位放在 {@code onFinished}。 */
     private static void finishTaskSuccess(CmdTask task, int exitCode, long endMillis) {
         task.exitCode = exitCode;
         task.endMillis = endMillis;
-        Logs.finishTaskTiming(task.logView, endMillis, exitCode == 0);
-        appendPost(task, "变更摘要失败: ", () -> {
-            List<String> lines = DocChangeSummary.toLogLines(task);
-            for (int i = 0; i < lines.size(); i++) {
-                appendTaskLog(task, lines.get(i));
-            }
-        });
+        // 有冲突不算上次成功，避免状态栏把这次卡住的更新记成正常耗时。
+        Logs.finishTaskTiming(task.logView, endMillis, exitCode == 0 && !task.svnConflict);
+        if (!task.svnPromptStop && SVN_UPDATE.equals(task.command)) {
+            appendChangeSummary(task);
+        }
         appendPost(task, "结束日志失败: ", () -> appendEnd(task, endMillis, true));
         appendPost(task, "子任务统计失败: ", () -> appendProtocolTiming(task, endMillis, exitCode == 0));
+    }
+
+    /** Document / Bin 的 svn update 写变更摘要。其它目录返回空，不追加。 */
+    private static void appendChangeSummary(CmdTask task) {
+        appendPost(task, "变更摘要失败: ", () -> {
+            List<String> lines = SvnChangeSummary.toLogLines(task);
+            for (String line : lines) {
+                appendTaskLog(task, line);
+            }
+        });
     }
 
     /** 附属日志失败只记一行，不改变任务成败。 */
@@ -657,11 +698,7 @@ public final class CmdPanel {
         double durationSec = (endMillis - task.startMillis) / 1000.0;
         Timing timing;
         synchronized (Logs.LOCK) {
-            timing = protocolTimingMap.get(task.command);
-            if (timing == null) {
-                timing = new Timing();
-                protocolTimingMap.put(task.command, timing);
-            }
+            timing = protocolTimingMap.computeIfAbsent(task.command, k -> new Timing());
         }
         timing.runCount++;
         if (success) {
@@ -669,9 +706,8 @@ public final class CmdPanel {
             timing.lastSuccessMillis = endMillis;
         }
         appendTaskLog(task,
-            "子任务统计：" + task.command + " | " + (success ? "成功" : "失败") + " | 本次 "
-                + Logs.formatDurationSec(durationSec) + " | 上次成功 "
-                + Logs.formatDurationSec(timing.lastSuccessSec) + " | 最后成功 "
+            "子任务统计：" + task.command + " | " + (success ? "成功" : "失败") + " | 本次 " + Logs.formatDurationSec(durationSec)
+                + " | 上次成功 " + Logs.formatDurationSec(timing.lastSuccessSec) + " | 最后成功 "
                 + (timing.lastSuccessMillis <= 0 ? "无" : Logs.formatTime(timing.lastSuccessMillis)) + " | 第 "
                 + timing.runCount + " 次");
     }
@@ -723,11 +759,14 @@ public final class CmdPanel {
         appendTaskLog(task, "");
         appendTaskLog(task,
             "# " + task.id + " " + task.logView.tabLabel.logTitle + "（第" + task.logView.runCount + "次）");
-        appendTaskLog(task,
-            isJarLaunchCommand(task.command) ? "时间: " + Logs.formatTime(startMillis)
-                : "开始: " + Logs.formatTime(startMillis));
+        appendTaskLog(task, isJarLaunchCommand(task.command) ? "时间: " + Logs.formatTime(startMillis)
+            : "开始: " + Logs.formatTime(startMillis));
         appendTaskLog(task, "目录: " + task.workDirPath);
         appendTaskLog(task, "命令: " + task.command);
+        String executed = SvnUpdate.executable(task.command);
+        if (!executed.equals(task.command)) {
+            appendTaskLog(task, "实际: " + executed);
+        }
     }
 
     private static void appendEnd(CmdTask task, long endMillis, boolean processFinished) {
@@ -750,6 +789,16 @@ public final class CmdPanel {
      * @return 结果行
      */
     private static String buildResultLine(CmdTask task, boolean processFinished, long endMillis) {
+        if (task.svnConflict) {
+            String text = "结果: 有冲突，本次更新已结束，后续任务继续";
+            if (!processFinished && task.errorMessage != null && !task.errorMessage.isEmpty()) {
+                text = text + "（" + task.errorMessage + "）";
+            }
+            if (task.startMillis > 0) {
+                text = text + "，耗时 " + (endMillis - task.startMillis) + "ms";
+            }
+            return text;
+        }
         boolean jar = isJarLaunchCommand(task.command);
         if (!processFinished) {
             return "结果: 失败，" + task.errorMessage + (jar ? "" : "，耗时 " + (endMillis - task.startMillis) + "ms");

@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.commands.CommandHandler;
+import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.core.CommandResult;
 import com.gamer.data.mpcserver.core.McpServiceLog;
 import com.gamer.data.mpcserver.core.McpUtils;
-import com.gamer.data.mpcserver.core.RedisDefaults;
 import com.gamer.data.mpcserver.core.Process;
+import com.gamer.data.mpcserver.core.RedisDefaults;
 
 /**
  * Redis SCAN：列出匹配 pattern 的 key（分页、限量）。
@@ -35,8 +35,8 @@ public class Keys implements CommandHandler {
         } else {
             cursor = cursor.trim();
         }
-        int limit = normalizePositiveInt(McpUtils.intVal(params, "limit"), DEFAULT_LIMIT, MAX_LIMIT);
-        int count = normalizePositiveInt(McpUtils.intVal(params, "count"), DEFAULT_COUNT, MAX_COUNT);
+        int limit = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "limit"), DEFAULT_LIMIT, MAX_LIMIT);
+        int count = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "count"), DEFAULT_COUNT, MAX_COUNT);
 
         RedisDefaults d = ctx == null ? null : ctx.redisDefaults();
         if (d == null) {
@@ -94,17 +94,6 @@ public class Keys implements CommandHandler {
         McpServiceLog.cmdAndResult(ctx.log(), McpServiceLog.SERVICE_REDIS,
             "scan pattern=" + pattern.trim() + " cursor=" + cursor + " limit=" + limit + " count=" + count, out);
         return CommandResult.of(out);
-    }
-
-    private int normalizePositiveInt(Integer val, int def, int max) {
-        int v = val == null ? def : val;
-        if (v <= 0) {
-            v = def;
-        }
-        if (v > max) {
-            v = max;
-        }
-        return v;
     }
 
     private ScanResult parseScanResult(Object resp) {

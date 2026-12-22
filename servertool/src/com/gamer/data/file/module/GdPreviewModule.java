@@ -18,6 +18,7 @@ import javax.swing.table.DefaultTableModel;
 
 import com.gamer.data.ui.ViewUi;
 import com.gamer.data.file.utils.Const;
+import com.gamer.data.file.utils.SysFiles;
 import com.gamer.data.file.utils.Utils;
 import com.gamer.data.read.GdData;
 import com.gamer.data.read.GdFileReader;
@@ -217,7 +218,7 @@ public final class GdPreviewModule {
         if (gdDir.isDirectory()) {
             return gdDir;
         }
-        return new File(System.getProperty("user.dir"));
+        return SysFiles.workDir();
     }
 
     /**

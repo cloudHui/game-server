@@ -119,17 +119,39 @@ public class ConnectionConfig {
      * @return JDBC URL
      */
     public String buildJdbcUrl() {
-        return "jdbc:mysql://" + host + ":" + port + "/" + database
+        String schema = database == null || database.isEmpty() ? "" : "/" + database;
+        return "jdbc:mysql://" + host + ":" + port + schema
             + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
             + "&connectTimeout=5000&socketTimeout=30000";
     }
 
     /**
+     * 同一账号连到另一个库。不改原来的连接对象。
+     *
+     * @param name
+     *            库名，空串表示不指定库
+     * @return 新连接
+     */
+    public ConnectionConfig forDatabase(String name) {
+        ConnectionConfig copy = new ConnectionConfig();
+        copy.setAlias(alias);
+        copy.setHost(host);
+        copy.setPort(port);
+        copy.setUser(user);
+        copy.setPassword(password);
+        copy.setDatabase(name == null ? "" : name);
+        return copy;
+    }
+
+    /**
      * 列表展示摘要。
      *
-     * @return host:port / database
+     * @return host:port，有库名时再带库名
      */
     public String summary() {
+        if (database == null || database.isEmpty()) {
+            return host + ":" + port;
+        }
         return host + ":" + port + " / " + database;
     }
 }

@@ -21,19 +21,21 @@
     <property name="pkg.view.ui" value="com/gamer/data/ui/**/*.class"/>
     <property name="pkg.process" value="com/gamer/data/process/**/*.class"/>
     <property name="pkg.log" value="com/gamer/data/log/**/*.class"/>
+    <property name="pkg.io" value="com/gamer/data/util/**/*.class"/>
+    <property name="pkg.sysfiles" value="com/gamer/data/file/utils/SysFiles.class"/>
     <property name="pkg.task" value="com/gamer/data/task/**/*.class"/>
     <property name="pkg.excel.file"
               value="com/gamer/data/excel/framework/BaseCheck*.class,com/gamer/data/excel/shared/**/*.class,com/gamer/data/excel/diff/core/SheetDiffComparator*.class,com/gamer/data/excel/diff/core/ExcelSheetSnapshot*.class,com/gamer/data/excel/diff/core/IdRowDiffEngine*.class,com/gamer/data/excel/diff/core/ExcelSheetLayout*.class,com/gamer/data/excel/diff/util/**/*.class,com/gamer/data/excel/ui/ViewUtils*.class,com/gamer/data/excel/ui/ViewHtmlHighlightUtil*.class,com/gamer/data/excel/ui/PagedListModel*.class,com/gamer/data/excel/ui/PaginationController*.class,com/gamer/data/excel/ui/ViewPaginationConstants*.class"/>
-    <property name="StrategyTool.includes" value="com/gamer/data/StrategyTool.class,${pkg.excel},${pkg.gdg.limit},${pkg.map},${pkg.read.util},${pkg.view.ui},${pkg.process},${pkg.log},${pkg.task}"/>
-    <property name="CodeTool.includes" value="com/gamer/data/CodeTool.class,${pkg.excel},${pkg.gdg.limit},${pkg.map},${pkg.read.util},${pkg.view.ui},${pkg.process},${pkg.log},${pkg.task}"/>
+    <property name="StrategyTool.includes" value="com/gamer/data/StrategyTool.class,${pkg.excel},${pkg.gdg.limit},${pkg.map},${pkg.read.util},${pkg.view.ui},${pkg.process},${pkg.log},${pkg.task},${pkg.io},${pkg.sysfiles}"/>
+    <property name="CodeTool.includes" value="com/gamer/data/CodeTool.class,${pkg.excel},${pkg.gdg.limit},${pkg.map},${pkg.read.util},${pkg.view.ui},${pkg.process},${pkg.log},${pkg.task},${pkg.io},${pkg.sysfiles}"/>
     <property name="CodeTool.excludes"
               value="com/gamer/data/excel/diff/**,com/gamer/data/gdg/generate/**,com/gamer/data/gdg/validate/**,com/gamer/data/limit/validate/**,com/gamer/data/gdg/util/GdBatchResult.class,com/gamer/data/gdg/util/GdProcessResult.class"/>
     <property name="WindowsTools.includes"
-              value="com/gamer/data/file/**/*.class,com/gamer/data/file/copylog.sh,${pkg.gdg.limit},${pkg.read.util},${pkg.excel.file},${pkg.view.ui},${pkg.process},${pkg.log},${pkg.task}"/>
+              value="com/gamer/data/file/**/*.class,${pkg.gdg.limit},${pkg.read.util},${pkg.excel.file},${pkg.view.ui},${pkg.process},${pkg.log},${pkg.task},${pkg.io}"/>
     <property name="pkg.file.config"
-              value="com/gamer/data/file/config/PathConfig*.class,com/gamer/data/file/config/DbConfig*.class,com/gamer/data/file/config/RedisConfig*.class,com/gamer/data/file/db/ConnectionConfig*.class,com/gamer/data/file/db/BlobParseRule*.class"/>
+              value="com/gamer/data/file/config/PathConfig*.class,com/gamer/data/file/config/DbConfig*.class,com/gamer/data/file/config/RedisConfig*.class,com/gamer/data/file/config/ConfigFiles*.class,com/gamer/data/file/utils/SysFiles*.class,com/gamer/data/file/db/ConnectionConfig*.class,com/gamer/data/file/db/BlobParseRule*.class"/>
     <property name="Mcp.base"
-              value="com/gamer/data/mpcserver/McpServer*.class,com/gamer/data/mpcserver/McpConfig*.class,com/gamer/data/mpcserver/core/**/*,com/gamer/data/mpcserver/log/**/*,${pkg.file.config},${pkg.log},${pkg.process}"/>
+              value="com/gamer/data/mpcserver/McpServer*.class,com/gamer/data/mpcserver/McpConfig*.class,com/gamer/data/mpcserver/core/**/*,com/gamer/data/mpcserver/log/**/*,${pkg.file.config},${pkg.log},${pkg.process},${pkg.io}"/>
 
     <!-- lib 目录现有 jar 名；commons-* 正好是 POI 那四个 -->
     <property name="lib.poi" value="poi*.jar,xmlbeans*.jar,commons-*.jar,curvesapi*.jar,SparseBitSet*.jar"/>
@@ -115,27 +117,21 @@
 
     <target name="p-WindowsTools" depends="compile">
         <pkg name="WindowsTools" main="com.gamer.data.file.WindowsTools" out="${desktop.output.dir}"
-             includes="${WindowsTools.includes}" libs="${lib.poi}"/>
+             includes="${WindowsTools.includes}" libs="${lib.poi.jackson}"/>
     </target>
 
     <target name="p-NetOpcode" depends="compile">
         <pkg name="NetOpcode" main="com.gamer.data.message.NetOpcodeMaker" out="${message.output.dir}"
-             includes="com/gamer/data/message/**/*" libs="dom4j*.jar,xmlbeans*.jar"/>
+             includes="com/gamer/data/message/**/*,com/gamer/data/file/utils/SysFiles*.class" libs="dom4j*.jar,xmlbeans*.jar"/>
     </target>
 
     <target name="p-McpServer" depends="compile">
         <pkg name="McpServer" main="com.gamer.data.mpcserver.McpServerMain" out="${tool.output.dir}"
-             includes="${Mcp.base},com/gamer/data/mpcserver/commands/**/*,com/gamer/data/excel/shared/ExcelExtensions*.class,com/gamer/data/gdg/excel/XlsxStyles*.class"
+             includes="${Mcp.base},com/gamer/data/mpcserver/commands/**/*,com/gamer/data/excel/shared/ExcelExtensions*.class,com/gamer/data/gdg/excel/XlsxStyles*.class,com/gamer/data/gdg/excel/XlsxStreams*.class"
              libs="${lib.poi.jackson},mysql-connector*.jar"/>
 
         <copy todir="${tool.output.dir}" overwrite="true">
             <fileset dir="." includes="McpServer.bat,McpServer.md"/>
-        </copy>
-        <!-- 配置单独维护，打包不得覆盖已有账号密码。 -->
-        <copy todir="${tool.output.dir}">
-            <fileset dir="." includes="McpDatabaseConfig.json">
-                <present targetdir="${tool.output.dir}" present="srconly"/>
-            </fileset>
         </copy>
 
         <delete failonerror="false">

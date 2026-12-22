@@ -1,19 +1,17 @@
 package com.gamer.data.file.poll;
 
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Insets;
 import java.io.File;
 
 import javax.swing.JButton;
 import javax.swing.JFileChooser;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 
+import com.gamer.data.file.cmd.Logs;
+import com.gamer.data.file.cmd.TaskLogView;
 import com.gamer.data.ui.ViewUi;
 
 /**
@@ -21,7 +19,16 @@ import com.gamer.data.ui.ViewUi;
  */
 public final class PollCmdPanel {
 
-    private JTabbedPane taskTabs;
+    /** 常驻日志键。 */
+    private static final String LOG_KEY = "POLL_CMD";
+    /** 共用日志视图。 */
+    private TaskLogView logView;
+    /** 当前任务，仅在 EDT 读写；结束前禁止重启。 */
+    private PollCmdTask current;
+    /** 运行期间禁用开始，避免重复创建会话。 */
+    private final JButton start = ViewUi.click("开始", this::onStart);
+    /** 停止所属任务，保留常驻日志。 */
+    private final JButton stop = ViewUi.danger(ViewUi.click("停止", this::onStop));
     /** 工作目录。 */
     private final JTextField pathField = new JTextField(14);
     /** cmd 命令。 */
@@ -42,7 +49,14 @@ public final class PollCmdPanel {
      */
     public static JPanel form(JTabbedPane hostTabs) {
         PollCmdPanel panel = new PollCmdPanel();
-        panel.taskTabs = hostTabs;
+        Logs.bindTo(hostTabs, () -> {
+            Logs.bindExecutable(LOG_KEY, "轮询", panel::onStart);
+            panel.logView = Logs.bindLogView(LOG_KEY, "轮询", false);
+        });
+        panel.logView.trackLastSuccessDuration = false;
+        Logs.setLogPhaseDetail(panel.logView, "空闲");
+        panel.stop.setEnabled(false);
+        Logs.addStatusAction(panel.logView, panel.stop);
         return panel.buildForm();
     }
 
@@ -53,7 +67,7 @@ public final class PollCmdPanel {
         ViewUi.compactField(keywordField);
         JPanel body = ViewUi.line(ViewUi.label("目录"), ViewUi.fillX(pathField), ViewUi.click("选择", this::browse),
             ViewUi.label("命令"), ViewUi.fillX(cmdField), ViewUi.label("间隔"), intervalField, ViewUi.label("关键字"),
-            keywordField, ViewUi.click("开始", this::onStart));
+            keywordField, start);
         return ViewUi.compactCard("轮询（关程序即丢）", body);
     }
 
@@ -66,38 +80,31 @@ public final class PollCmdPanel {
     }
 
     private void onStart() {
+        if (current != null) {
+            return;
+        }
         PollCmdTask task = parseForm();
         if (task == null) {
             return;
         }
-        JPanel view = buildTaskView(task);
-        taskTabs.addTab(task.tabTitle(), view);
-        int index = taskTabs.getTabCount() - 1;
-        taskTabs.setTabComponentAt(index, buildClosableTab(task, view));
-        taskTabs.setSelectedIndex(index);
-        PollCmdEngine.start(task);
+        current = task;
+        start.setEnabled(false);
+        stop.setEnabled(true);
+        Logs.setExecuteEnabled(logView, false);
+        Logs.bindLogView(LOG_KEY, "轮询", true);
+        PollCmdEngine.start(task, () -> SwingUtilities.invokeLater(() -> {
+            current = null;
+            start.setEnabled(true);
+            stop.setEnabled(false);
+            Logs.setExecuteEnabled(logView, true);
+        }));
     }
 
-    /** 带 × 的可关闭页签头：关闭时取消任务并移除页签。 */
-    private JPanel buildClosableTab(PollCmdTask task, JPanel view) {
-        JPanel header = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        header.setOpaque(false);
-        JLabel title = ViewUi.label(task.tabTitle());
-        header.add(title);
-        JButton close = ViewUi.style(new JButton("×"));
-        close.setMargin(new Insets(0, 4, 0, 4));
-        close.setPreferredSize(new Dimension(22, 18));
-        close.setToolTipText("关闭任务");
-        close.addActionListener(e -> closeTask(task, view));
-        header.add(close);
-        return header;
-    }
-
-    private void closeTask(PollCmdTask task, JPanel view) {
-        task.cancelled.set(true);
-        int index = taskTabs.indexOfComponent(view);
-        if (index >= 0) {
-            taskTabs.remove(index);
+    private void onStop() {
+        if (current != null) {
+            PollCmdUi.setStatus(current, "停止中");
+            current.cancel();
+            stop.setEnabled(false);
         }
     }
 
@@ -130,24 +137,7 @@ public final class PollCmdPanel {
             alert("请填写期望关键字");
             return null;
         }
-        return new PollCmdTask(dir, cmd, interval, keyword);
-    }
-
-    private JPanel buildTaskView(PollCmdTask task) {
-        JPanel panel = new JPanel(new BorderLayout());
-        final JButton cancel = ViewUi.style(new JButton("取消"));
-        cancel.addActionListener(e -> {
-            task.cancelled.set(true);
-            PollCmdUi.setStatus(task, "取消中（当前轮跑完后停）");
-            cancel.setEnabled(false);
-        });
-        ViewUi.statusBar(task.statusLabel);
-        JPanel north = new JPanel(new BorderLayout());
-        north.add(task.statusLabel, BorderLayout.CENTER);
-        north.add(cancel, BorderLayout.EAST);
-        panel.add(north, BorderLayout.NORTH);
-        panel.add(ViewUi.scroll(task.logArea), BorderLayout.CENTER);
-        return panel;
+        return new PollCmdTask(dir, cmd, interval, keyword, logView);
     }
 
     private void alert(String msg) {

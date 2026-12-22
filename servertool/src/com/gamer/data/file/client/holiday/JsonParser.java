@@ -3,6 +3,8 @@ package com.gamer.data.file.client.holiday;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.gamer.data.file.config.HolidayConfig;
+
 /**
  * 节假日 JSON 字符串解析与格式化（无第三方 JSON 库）。
  * <p>
@@ -15,25 +17,23 @@ final class JsonParser {
     /**
      * 从本地配置 JSON 解析全部年份条目。
      *
-     * @param json
-     *            {@link HolidayConfig} 拼接后的 JSON
      * @return 年份列表；无有效条目时空列表
      */
-    static List<YearData> parseConfigJson(String json) {
+    static List<YearData> parseConfigJson() {
         List<YearData> list = new ArrayList<>();
-        if (json == null || json.isEmpty()) {
+        if (com.gamer.data.file.config.HolidayConfig.DEFAULT_JSON.isEmpty()) {
             return list;
         }
 
         int pos = 0;
-        while (pos < json.length()) {
-            int yearIdx = json.indexOf("\"year\"", pos);
+        while (pos < com.gamer.data.file.config.HolidayConfig.DEFAULT_JSON.length()) {
+            int yearIdx = com.gamer.data.file.config.HolidayConfig.DEFAULT_JSON.indexOf("\"year\"", pos);
             if (yearIdx < 0) {
                 break;
             }
-            int year = parseJsonIntAfterColon(json, yearIdx + 6);
+            int year = parseJsonIntAfterColon(yearIdx + 6);
             if (year > 0) {
-                String section = extractYearDataSection(json, year);
+                String section = extractYearDataSection(year);
                 if (section != null) {
                     YearData data = new YearData();
                     data.year = year;
@@ -58,8 +58,7 @@ final class JsonParser {
     }
 
     /**
-     * 从 timor.tech 年节假日 API 正文解析 off/work（自行 GET 后可用；运行时不请求）。
-     * 仅在 {@code "holiday":{...}} 块内扫描。
+     * 从 timor.tech 年节假日 API 正文解析 off/work（自行 GET 后可用；运行时不请求）。 仅在 {@code "holiday":{...}} 块内扫描。
      *
      * @param body
      *            API 响应
@@ -129,42 +128,42 @@ final class JsonParser {
     }
 
     /** 提取指定年份的 data 段文本。 */
-    private static String extractYearDataSection(String json, int year) {
-        int yearIdx = findYearFieldIndex(json, year);
+    private static String extractYearDataSection(int year) {
+        int yearIdx = findYearFieldIndex(year);
         if (yearIdx < 0) {
             return null;
         }
-        int dataIdx = json.indexOf("\"data\"", yearIdx);
+        int dataIdx = HolidayConfig.DEFAULT_JSON.indexOf("\"data\"", yearIdx);
         if (dataIdx < 0) {
             return null;
         }
-        int nextYearIdx = json.indexOf("\"year\"", yearIdx + 6);
+        int nextYearIdx = HolidayConfig.DEFAULT_JSON.indexOf("\"year\"", yearIdx + 6);
         if (nextYearIdx < 0) {
-            return json.substring(dataIdx);
+            return HolidayConfig.DEFAULT_JSON.substring(dataIdx);
         }
-        return json.substring(dataIdx, nextYearIdx);
+        return HolidayConfig.DEFAULT_JSON.substring(dataIdx, nextYearIdx);
     }
 
     /** 定位 {@code "year":YYYY} 字段，避免误匹配更长数字。 */
-    private static int findYearFieldIndex(String json, int year) {
+    private static int findYearFieldIndex(int year) {
         String token = "\"year\":" + year;
-        int idx = json.indexOf(token);
-        if (idx >= 0 && isYearValueBoundary(json, idx + token.length())) {
+        int idx = HolidayConfig.DEFAULT_JSON.indexOf(token);
+        if (idx >= 0 && isYearValueBoundary(idx + token.length())) {
             return idx;
         }
         token = "\"year\": " + year;
-        idx = json.indexOf(token);
-        if (idx >= 0 && isYearValueBoundary(json, idx + token.length())) {
+        idx = HolidayConfig.DEFAULT_JSON.indexOf(token);
+        if (idx >= 0 && isYearValueBoundary(idx + token.length())) {
             return idx;
         }
         return -1;
     }
 
-    private static boolean isYearValueBoundary(String json, int afterYearIdx) {
-        if (afterYearIdx >= json.length()) {
+    private static boolean isYearValueBoundary(int afterYearIdx) {
+        if (afterYearIdx >= HolidayConfig.DEFAULT_JSON.length()) {
             return true;
         }
-        char c = json.charAt(afterYearIdx);
+        char c = HolidayConfig.DEFAULT_JSON.charAt(afterYearIdx);
         return c == ',' || c == '}' || c == ']' || Character.isWhitespace(c);
     }
 
@@ -196,23 +195,24 @@ final class JsonParser {
         return dates;
     }
 
-    private static int parseJsonIntAfterColon(String json, int fromIdx) {
-        int colon = json.indexOf(':', fromIdx);
+    private static int parseJsonIntAfterColon(int fromIdx) {
+        int colon = HolidayConfig.DEFAULT_JSON.indexOf(':', fromIdx);
         if (colon < 0) {
             return -1;
         }
         int i = colon + 1;
-        while (i < json.length() && Character.isWhitespace(json.charAt(i))) {
+        while (i < HolidayConfig.DEFAULT_JSON.length()
+            && Character.isWhitespace(HolidayConfig.DEFAULT_JSON.charAt(i))) {
             i++;
         }
         int start = i;
-        while (i < json.length() && Character.isDigit(json.charAt(i))) {
+        while (i < HolidayConfig.DEFAULT_JSON.length() && Character.isDigit(HolidayConfig.DEFAULT_JSON.charAt(i))) {
             i++;
         }
         if (start == i) {
             return -1;
         }
-        return Integer.parseInt(json.substring(start, i));
+        return Integer.parseInt(HolidayConfig.DEFAULT_JSON.substring(start, i));
     }
 
     private static int findMatchingBrace(String text, int start) {

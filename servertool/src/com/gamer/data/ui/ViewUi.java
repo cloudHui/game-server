@@ -194,14 +194,14 @@ public final class ViewUi {
     }
 
     /**
-     * 勾选框，切换时回调。
+     * 勾选框。创建时按初始勾选回调一次，之后每次切换再回调。
      *
      * @param text
      *            文案
      * @param on
      *            初始
      * @param set
-     *            切换
+     *            开关
      * @return 勾选框
      */
     public static JCheckBox check(String text, boolean on, Consumer<Boolean> set) {
@@ -253,7 +253,7 @@ public final class ViewUi {
     }
 
     /**
-     * 顶对齐等宽卡片行。
+     * 顶对齐卡片行，矮卡不跟最高卡拉高。
      *
      * @param cards
      *            卡片
@@ -261,6 +261,17 @@ public final class ViewUi {
      */
     public static JPanel topCards(JComponent... cards) {
         return ViewLayout.topCards(cards);
+    }
+
+    /**
+     * 高度只包内容，格子再高也不把边框撑出空白。
+     *
+     * @param card
+     *            卡片
+     * @return 包装
+     */
+    public static JComponent hug(JComponent card) {
+        return ViewLayout.hugHeight(card);
     }
 
     /**
@@ -332,6 +343,21 @@ public final class ViewUi {
      */
     public static JPanel row(Component... items) {
         return ViewLayout.row(items);
+    }
+
+    /**
+     * 左对齐，可折行。
+     *
+     * @param hgap
+     *            水平间距
+     * @param vgap
+     *            垂直间距
+     * @param items
+     *            控件
+     * @return 面板
+     */
+    public static JPanel row(int hgap, int vgap, Component... items) {
+        return ViewLayout.row(hgap, vgap, items);
     }
 
     /**
@@ -545,6 +571,16 @@ public final class ViewUi {
     }
 
     /**
+     * 检索输入框按 Esc 清空。未筛选时的列表由该框自己的文档监听恢复。
+     *
+     * @param field
+     *            检索输入框
+     */
+    public static void clearOnEscape(JTextField field) {
+        ViewControls.clearOnEscape(field);
+    }
+
+    /**
      * 在 EDT 同步执行 Swing 控件读写。
      *
      * @param runnable
@@ -552,5 +588,14 @@ public final class ViewUi {
      */
     public static void edtWait(Runnable runnable) {
         ViewLogUi.edtWait(runnable);
+    }
+
+    /**
+     * 在 EDT 执行；后台线程调用时投递，EDT 调用时立即执行。
+     *
+     * @param runnable 界面更新动作
+     */
+    public static void edt(Runnable runnable) {
+        ViewLogUi.edt(runnable);
     }
 }

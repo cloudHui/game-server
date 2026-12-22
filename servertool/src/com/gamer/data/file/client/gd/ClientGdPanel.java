@@ -13,10 +13,10 @@ import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
-import com.gamer.data.ui.ViewUi;
 import com.gamer.data.file.config.PathConfig;
-import com.gamer.data.task.BackgroundTasks;
 import com.gamer.data.file.tree.Reveal;
+import com.gamer.data.task.BackgroundTasks;
+import com.gamer.data.ui.ViewUi;
 
 /**
  * WindowsTools「客户端使用GD」页：逐步按钮，做完灭、下一步亮。
@@ -29,7 +29,6 @@ public final class ClientGdPanel {
 
     private final JPanel view = new JPanel(new BorderLayout(6, 6)); // 根面板
     private final JButton[] stepButtons = new JButton[STEP_TITLES.length]; // 逐步按钮
-    private final JButton resetButton = new JButton("重新开始");
     private final JTextArea logArea = new JTextArea();
     private final JLabel statusLabel = new JLabel("请点「打开 Excel」");
     private final Reveal dirReveal; // 根目录树展开
@@ -65,9 +64,6 @@ public final class ClientGdPanel {
             stepButtons[i] = button;
             buttonRow.add(button);
         }
-        ViewUi.style(resetButton);
-        resetButton.addActionListener(e -> resetFlow());
-        buttonRow.add(resetButton);
         JPanel viewRow = ViewUi.row(ViewUi.click("打开 LocalLow", this::revealLocalLow),
             ViewUi.click("打开 zip 目录", this::revealZipDir),
             packZipButton = ViewUi.click("整包覆盖 zip",
@@ -203,8 +199,13 @@ public final class ClientGdPanel {
                 appendLog("异常: " + error.getMessage());
             }
             if (resultCode == 0) {
+                // 覆盖客户端是最后一步，成功后直接回到第一步，不再显示「重新开始」
+                if (advanceStep && currentStep >= STEP_TITLES.length - 1) {
+                    resetFlow();
+                    return;
+                }
                 if (advanceStep) {
-                    currentStep = currentStep < STEP_TITLES.length - 1 ? currentStep + 1 : STEP_TITLES.length;
+                    currentStep++;
                 }
                 setStatus(title + " 完成");
             } else {
@@ -214,6 +215,7 @@ public final class ClientGdPanel {
         });
     }
 
+    /** 清空日志并回到「打开 Excel」。覆盖客户端成功后自动调用。 */
     private void resetFlow() {
         if (busy) {
             return;
@@ -238,9 +240,6 @@ public final class ClientGdPanel {
             button.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(lineColor, line),
                 BorderFactory.createEmptyBorder(pad, 10, pad, 10)));
         }
-        resetButton.setEnabled(!busy);
-        resetButton.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ViewUi.LINE),
-            BorderFactory.createEmptyBorder(4, 10, 4, 10)));
         packZipButton.setEnabled(!busy);
         deleteLocalLowButton.setEnabled(!busy);
     }
@@ -263,7 +262,7 @@ public final class ClientGdPanel {
         if (line == null) {
             return;
         }
-        runOnEdt(() -> {
+        ViewUi.edt(() -> {
             logArea.append(line);
             logArea.append("\n");
             logArea.setCaretPosition(logArea.getDocument().getLength());
@@ -271,14 +270,7 @@ public final class ClientGdPanel {
     }
 
     private void setStatus(final String text) {
-        runOnEdt(() -> statusLabel.setText(text == null ? "" : text));
+        ViewUi.edt(() -> statusLabel.setText(text == null ? "" : text));
     }
 
-    private static void runOnEdt(Runnable task) {
-        if (SwingUtilities.isEventDispatchThread()) {
-            task.run();
-        } else {
-            SwingUtilities.invokeLater(task);
-        }
-    }
 }

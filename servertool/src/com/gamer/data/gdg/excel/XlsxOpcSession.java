@@ -5,8 +5,6 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.xml.parsers.SAXParserFactory;
-
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.opc.PackageAccess;
 import org.apache.poi.xssf.eventusermodel.XSSFReader;
@@ -14,6 +12,8 @@ import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.DefaultHandler;
+
+import com.gamer.data.util.IoUtils;
 
 /**
  * 复用已打开的 OPC 包，避免同一文件多次 {@link OPCPackage#open}。
@@ -51,7 +51,7 @@ public final class XlsxOpcSession {
         try {
             wbStream = reader.getWorkbookData();
             final List<String> names = new ArrayList<>();
-            XMLReader xmlReader = newNamespaceAwareXmlReader();
+            XMLReader xmlReader = XlsxStreams.newNamespaceAwareXmlReader();
             xmlReader.setContentHandler(new DefaultHandler() {
                 @Override
                 public void startElement(String uri, String localName, String qName, Attributes attributes) {
@@ -72,7 +72,7 @@ public final class XlsxOpcSession {
             xmlReader.parse(new InputSource(wbStream));
             return names;
         } finally {
-            closeQuietly(wbStream);
+            IoUtils.closeQuietly(wbStream);
         }
     }
 
@@ -133,19 +133,4 @@ public final class XlsxOpcSession {
         return reader;
     }
 
-    private static XMLReader newNamespaceAwareXmlReader() throws Exception {
-        SAXParserFactory factory = SAXParserFactory.newInstance();
-        factory.setNamespaceAware(true);
-        return factory.newSAXParser().getXMLReader();
-    }
-
-    private static void closeQuietly(InputStream in) {
-        if (in == null) {
-            return;
-        }
-        try {
-            in.close();
-        } catch (Exception ignored) {
-        }
-    }
 }

@@ -4,10 +4,13 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Insets;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.function.Consumer;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -15,6 +18,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.plaf.basic.BasicButtonUI;
 
 /**
@@ -141,19 +145,20 @@ final class ViewControls {
     }
 
     /**
-     * 勾选框，切换时回调。
+     * 勾选框。创建时按初始勾选回调一次，之后每次切换再回调。
      *
      * @param text
      *            文案
      * @param on
      *            初始
      * @param set
-     *            切换
+     *            开关
      * @return 勾选框
      */
     static JCheckBox check(String text, boolean on, Consumer<Boolean> set) {
         JCheckBox box = check(text, on);
         box.addActionListener(e -> set.accept(box.isSelected()));
+        set.accept(on);
         return box;
     }
 
@@ -247,6 +252,27 @@ final class ViewControls {
     static void compactField(JTextField field) {
         field.setFont(ViewPalette.FONT);
         field.setPreferredSize(new Dimension(Math.max(field.getPreferredSize().width, 48), 26));
+    }
+
+    /**
+     * 检索框获得焦点时，Esc 清空文字。展示恢复交给已有的文档监听，避免各处再写一遍。
+     *
+     * @param field
+     *            检索输入框
+     */
+    static void clearOnEscape(final JTextField field) {
+        field.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "clear-on-escape");
+        field.getActionMap().put("clear-on-escape", new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                if (field.getText().isEmpty()) {
+                    return;
+                }
+                field.setText("");
+            }
+        });
     }
 
     /**

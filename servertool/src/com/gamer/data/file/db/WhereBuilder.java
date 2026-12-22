@@ -106,7 +106,7 @@ final class WhereBuilder {
     /**
      * 列名安全校验。
      */
-    private static boolean isSafeIdentifier(String name) {
+    static boolean isSafeIdentifier(String name) {
         if (name == null || name.isEmpty()) {
             return false;
         }

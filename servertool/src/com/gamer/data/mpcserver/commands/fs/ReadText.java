@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.commands.CommandHandler;
+import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.core.CommandResult;
 import com.gamer.data.mpcserver.core.FileSandbox;
 import com.gamer.data.mpcserver.core.McpServiceLog;
@@ -48,9 +48,9 @@ public class ReadText implements CommandHandler {
         Integer head = McpUtils.intVal(params, "head");
         Integer tail = McpUtils.intVal(params, "tail");
         int maxLines =
-            normalizePositiveInt(McpUtils.intVal(params, "maxLines"), DEFAULT_MAX_LINES, MAX_LINES_UPPER_BOUND);
+            McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxLines"), DEFAULT_MAX_LINES, MAX_LINES_UPPER_BOUND);
         int maxChars =
-            normalizePositiveInt(McpUtils.intVal(params, "maxChars"), DEFAULT_MAX_CHARS, MAX_CHARS_UPPER_BOUND);
+            McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxChars"), DEFAULT_MAX_CHARS, MAX_CHARS_UPPER_BOUND);
         if (head != null && head < 0) {
             head = null;
         }
@@ -99,17 +99,6 @@ public class ReadText implements CommandHandler {
         } finally {
             McpUtils.tryClose(br);
         }
-    }
-
-    private int normalizePositiveInt(Integer val, int def, int max) {
-        int v = val == null ? def : val;
-        if (v <= 0) {
-            v = def;
-        }
-        if (v > max) {
-            v = max;
-        }
-        return v;
     }
 
     private String readAllLimited(BufferedReader br, int maxLines, int maxChars) throws Exception {

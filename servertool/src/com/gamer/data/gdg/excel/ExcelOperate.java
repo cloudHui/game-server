@@ -10,9 +10,9 @@ import java.util.regex.Pattern;
 import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Workbook;
 
-import com.gamer.data.log.Log;
 import com.gamer.data.excel.shared.ExcelExtensions;
-import com.gamer.data.excel.ui.ViewUtils;
+import com.gamer.data.log.Log;
+import com.gamer.data.util.IoUtils;
 
 /**
  * Excel 解析与 GD 生成入口（仅 xlsx；View 展示在选中文件时再加载 Workbook）。
@@ -102,12 +102,7 @@ public class ExcelOperate {
         if (log == null) {
             return null;
         }
-        return new XlsxStyles.Warn() {
-            @Override
-            public void warn(String message) {
-                log.logMessage(message, true);
-            }
-        };
+        return message -> log.logMessage(message, true);
     }
 
     /**
@@ -163,7 +158,7 @@ public class ExcelOperate {
             return false;
         } catch (Exception e) {
             probedSheetNames = Collections.emptyList();
-            log(log, "ExcelOperate.probeSheetNames 失败: " + fileName + " (" + formatFileSize(file.length()) + ") 原因: "
+            log(log, "ExcelOperate.probeSheetNames 失败: " + fileName + " (" + IoUtils.formatFileSize(file.length()) + ") 原因: "
                 + formatException(e));
             return true;
         }
@@ -237,10 +232,6 @@ public class ExcelOperate {
             reason = reason + ": " + e.getMessage();
         }
         return reason;
-    }
-
-    private static String formatFileSize(long bytes) {
-        return ViewUtils.formatFileSizeForLog(bytes);
     }
 
     /**

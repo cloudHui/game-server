@@ -52,7 +52,7 @@ public class GdCellValidator {
         } catch (Exception e) {
             // 包装为带行列信息的错误
             throw new Exception(GdErrorMessage.formatCellError(sheetName, excelRow,
-                    getColumnName(headRows, colIdx), value, "数值转换错误"));
+                    GdSheetSchema.columnName(headRows, colIdx), value, "数值转换错误"));
         }
     }
 
@@ -174,11 +174,11 @@ public class GdCellValidator {
         } catch (ArrayIndexOutOfBoundsException e) {
             // 范围配置格式错误
             throw new Exception(GdErrorMessage.formatCellError(sheetName, excelRow,
-                    getColumnName(headRows, colIdx), value, "范围校验失败, 范围:" + rangeStr));
+                    GdSheetSchema.columnName(headRows, colIdx), value, "范围校验失败, 范围:" + rangeStr));
         } catch (NumberFormatException e) {
             // 数值无法参与范围比较
             throw new Exception(GdErrorMessage.formatCellError(sheetName, excelRow,
-                    getColumnName(headRows, colIdx), value, "范围校验失败, 范围:" + rangeStr));
+                    GdSheetSchema.columnName(headRows, colIdx), value, "范围校验失败, 范围:" + rangeStr));
         }
     }
 
@@ -224,7 +224,7 @@ public class GdCellValidator {
         if (firstRow != null) {
             // 与首次行重复
             throw new Exception(GdErrorMessage.formatCellError(sheetName, excelRow,
-                    getColumnName(headRows, colIdx), value, "唯一列值重复, 与第" + firstRow + "行重复"));
+                    GdSheetSchema.columnName(headRows, colIdx), value, "唯一列值重复, 与第" + firstRow + "行重复"));
         }
         // 记录首次出现
         vindexFirstRow.put(id, excelRow);
@@ -237,28 +237,7 @@ public class GdCellValidator {
         int excelRow, String rangeStr) throws Exception {
         // 构造超范围文案
         throw new Exception(GdErrorMessage.formatCellError(sheetName, excelRow,
-                getColumnName(headRows, colIdx), value, "超出数值范围, 范围:" + rangeStr));
+                GdSheetSchema.columnName(headRows, colIdx), value, "超出数值范围, 范围:" + rangeStr));
     }
 
-    /**
-     * 取列名。
-     *
-     * @param headRows
-     *            表头
-     * @param colIdx
-     *            列索引
-     * @return 列名
-     */
-    private static String getColumnName(List<String[]> headRows, int colIdx) {
-        // 表头缺失
-        if (headRows == null || headRows.isEmpty() || colIdx < 0) {
-            return "";
-        }
-        // 取列名行
-        String[] names = headRows.get(0);
-        if (colIdx >= names.length || names[colIdx] == null) {
-            return "";
-        }
-        return names[colIdx];
-    }
 }

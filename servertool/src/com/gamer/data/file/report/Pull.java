@@ -4,190 +4,352 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
-import com.gamer.data.file.client.workday.Scheduler;
 import com.gamer.data.file.cmd.Logs;
 import com.gamer.data.file.cmd.TaskLogView;
 import com.gamer.data.file.config.SshConfig;
 import com.gamer.data.file.job.Run;
+import com.gamer.data.file.ssh.ShCmds;
 import com.gamer.data.file.ssh.Ssh;
-import com.gamer.data.file.task.TaskFields;
 import com.gamer.data.file.zip.ZipArchiveModule;
 
 /**
- * 测服下载：SSH 筛选/打包，只下载本次结果。工作日 10:00 与按钮同一入口。
+ * 列出远端日志大小，同意后复制、压缩、下载，再删远端暂存。
  */
 public final class Pull {
 
-    /** 测服下载日志键；按钮与定时任务共用。 */
+    /** 页签键，按钮和日志共用。 */
     public static final String LOG_KEY = "TEST_LOG_DL";
-    /** 测服下载页签标题。 */
+    /** 页签标题。 */
     public static final String TAB_TITLE = "测服下载";
-    /** 互斥。 */
+    /** 列出和下载互斥。 */
     private static final Run RUN = new Run();
 
     private Pull() {}
 
     /**
-     * 打开或关闭工作日 10:00。
-     *
-     * @param on
-     *            启用
-     */
-    public static void setScheduled(boolean on) {
-        Scheduler.setEnabled(TAB_TITLE, on, msg -> Logs.appendLog(view(), "[SCHED] " + msg), () -> startRun(true));
-    }
-
-    /**
-     * 按钮或页签「执行」。
+     * 页签「执行」：列出大小。
      */
     public static void run() {
-        startRun(false);
-    }
-
-    /**
-     * 启动手动或定时的测服下载任务。
-     *
-     * @param scheduled
-     *            是否为定时任务；定时任务每次使用昨天到今天
-     */
-    private static void startRun(final boolean scheduled) {
-        final TaskLogView view = view();
-        RUN.start("跳过：测服下载仍在执行", "test-log-pull", view, () -> {
-            doRun(view, scheduled);
+        TaskLogView logView = view();
+        RUN.start("跳过：仍在执行", "test-log-pull", logView, () -> {
+            RemoteJobs.queryPanel().execute();
             return 0;
         });
     }
 
-    private static TaskLogView view() {
-        return Logs.bindLogView(LOG_KEY, TAB_TITLE, false);
-    }
-
     /**
-     * SSH 筛选 → 下载，不清远端；压缩包同名覆盖文件，目录结果不覆盖。
+     * 连接服务器列出命中文件，不复制。
      *
-     * @param view
-     *            测服下载页签
-     * @param scheduled
-     *            是否为定时任务
+     * @param query
+     *            查询
+     * @return 文件
      * @throws Exception
-     *             筛选或下载失败
+     *             失败
      */
-    private static void doRun(TaskLogView view, boolean scheduled) throws Exception {
-        Logs.appendLog(view, "---- 测服下载 ----");
-        SshConfig.Conn conn = TaskFields.resolveSshConn(view);
-        // 定时任务不读取手动日期，保持手动输入不变，并由远端脚本动态计算日期范围。
-        TaskFields.LogPull pull = scheduled ? TaskFields.resolveScheduledLogPull() : TaskFields.resolveLogPull();
-        if (scheduled) {
-            Logs.appendLog(view, "定时日期：每次按昨天到今天动态计算");
+    public static List<Hit> listNow(LogQuery query) throws Exception {
+        TaskLogView logView = view();
+        Logs.appendLog(logView, "---- 列出大小 ----");
+        SshConfig.Conn conn = query.conn;
+        Logs.appendLog(logView, "连接 " + conn.brief());
+        for (String note : ShCmds.listNotes(query)) {
+            Logs.appendLog(logView, note);
         }
-        Logs.appendLog(view, "连接 " + conn.brief());
-        File script = SshConfig.localCopyLogScript();
-        try {
-            String cmd = SshConfig.copyCmd(pull.server, pull.compress, pull.from, pull.to, pull.condition);
-            try (Ssh ssh = new Ssh(conn)) {
-                String remote = ssh.execScript(script, cmd, view);
-                if (remote == null) {
-                    throw new IOException("本地脚本远端执行未返回结果路径");
-                }
-                if (remote.isEmpty()) {
-                    Logs.appendLog(view, "指定范围无命中，不创建目录或压缩包");
-                    return;
-                }
-                fetchOne(ssh, remote, view);
-            }
-        } finally {
-            if (script.getName().startsWith("copylog-") && !script.delete()) {
-                script.deleteOnExit();
-            }
+        try (Ssh ssh = new Ssh(conn)) {
+            return hits(ssh.script(ShCmds.list(query), logView, "列出"));
         }
-        Logs.appendLog(view, "结束");
     }
 
     /**
-     * 下载到本次暂存目录后发布。压缩包覆盖同名文件；目录结果不覆盖，也不删除 Desktop/log。
+     * 后台复制勾选文件、下载并删除远端暂存。
+     *
+     * @param query
+     *            列出时的查询
+     * @param hits
+     *            勾选
      */
-    private static void fetchOne(Ssh ssh, String remote, TaskLogView view) throws IOException {
-        String name = SshConfig.exportName(remote);
-        Path root = SshConfig.localLog().toPath().toAbsolutePath().normalize();
+    public static void fetch(final LogQuery query, final List<Hit> hits) {
+        RUN.start("跳过：仍在执行", "test-log-pull", view(), () -> {
+            fetchNow(query, hits);
+            return 0;
+        });
+    }
+
+    /**
+     * 复制、打包、下载、解压、删除远端暂存。
+     *
+     * @param query
+     *            查询
+     * @param picked
+     *            勾选
+     * @throws Exception
+     *             失败
+     */
+    private static void fetchNow(LogQuery query, List<Hit> picked) throws Exception {
+        TaskLogView logView = view();
+        String stamp = stamp();
+        String stage = query.stage + "/pull-" + stamp;
+        String tar = "logs_" + stamp + ".tar.gz";
+        Logs.appendLog(logView, "---- 下载勾选 ----");
+        SshConfig.Conn conn = query.conn;
+        Logs.appendLog(logView, "连接 " + conn.brief());
+        Logs.appendLog(logView, "[复制] " + picked.size() + " 个文件到 " + stage);
+        try (Ssh ssh = new Ssh(conn)) {
+            String remote = result(ssh.script(ShCmds.save(query, picked, stage, tar), logView, "复制压缩"));
+            List<File> saved = fetchOne(ssh, remote, stage, query.stage, query.localDir, logView);
+            if (query.stats) {
+                ActivityStat.write(logView, saved);
+            }
+        }
+        Logs.appendLog(logView, "结束");
+    }
+
+    /**
+     * 下载成功后删暂存。删不掉只警告，本机文件保留。
+     *
+     * @param ssh
+     *            连接
+     * @param stage
+     *            暂存
+     * @param parent
+     *            父目录
+     * @param logView
+     *            页签
+     */
+    private static void drop(Ssh ssh, String stage, String parent, TaskLogView logView) {
+        try {
+            ssh.script(ShCmds.drop(stage, parent), logView, "删除远端");
+            Logs.appendLog(logView, "已删除 " + stage);
+        } catch (IOException e) {
+            Logs.appendLog(logView, "[警告] 远端暂存未删除: " + stage);
+        }
+    }
+
+    /**
+     * @param lines
+     *            远端输出
+     * @return 压缩包路径
+     * @throws IOException
+     *             没有结果行
+     */
+    private static String result(List<String> lines) throws IOException {
+        for (String line : lines) {
+            if (line.startsWith("COPYLOG_RESULT=")) {
+                return line.substring("COPYLOG_RESULT=".length());
+            }
+        }
+        throw new IOException("远端未返回压缩包路径");
+    }
+
+    /**
+     * @param lines
+     *            远端输出
+     * @return 命中文件
+     */
+    private static List<Hit> hits(List<String> lines) {
+        List<Hit> found = new ArrayList<>();
+        for (String line : lines) {
+            Hit hit = Hit.parse(line);
+            if (hit != null) {
+                found.add(hit);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * 下载到本机后解压。压缩包覆盖同名文件。
+     *
+     * @param ssh
+     *            连接
+     * @param remote
+     *            远端压缩包
+     * @param remoteOut
+     *            远端暂存目录
+     * @param parent
+     *            暂存父目录，下载成功后删除 remoteOut
+     * @param localDir
+     *            本机目录
+     * @param logView
+     *            页签
+     * @return 落地文件
+     * @throws IOException
+     *             失败
+     */
+    private static List<File> fetchOne(Ssh ssh, String remote, String remoteOut, String parent, String localDir,
+        TaskLogView logView) throws IOException {
+        String name = SshConfig.exportName(remote, remoteOut);
+        Path root = new File(localDir).getAbsoluteFile().toPath().normalize();
         Files.createDirectories(root);
         Path stage = Files.createTempDirectory(root, ".download-");
-        Path staged = stage.resolve(name).normalize();
-        Path target = root.resolve(name).normalize();
+        Path target = moveDown(ssh, remote, stage, root.resolve(name).normalize(), root, logView);
+        drop(ssh, remoteOut, parent, logView);
+        List<File> published = unpackLocal(target, root, logView);
+        if (published.isEmpty()) {
+            published.add(target.toFile());
+        }
+        return published;
+    }
+
+    /**
+     * 把远端文件落到本机根下，拒绝写出该目录。
+     *
+     * @param ssh
+     *            连接
+     * @param remote
+     *            远端文件
+     * @param stage
+     *            本机暂存
+     * @param target
+     *            最终路径
+     * @param root
+     *            本机根
+     * @param logView
+     *            页签
+     * @return 最终路径
+     * @throws IOException
+     *             失败
+     */
+    private static Path moveDown(Ssh ssh, String remote, Path stage, Path target, Path root, TaskLogView logView)
+        throws IOException {
         if (!target.startsWith(root) || target.equals(root)) {
             throw new IOException("拒绝写到下载根目录: " + target);
         }
         try {
-            ssh.fetchPath(remote, stage.toFile(), view);
-            if (Files.isDirectory(target)) {
-                throw new IOException("目标已是目录，拒绝覆盖: " + target);
-            }
-            Files.deleteIfExists(target);
-            Files.move(staged, target);
+            ssh.fetchPath(remote, stage.toFile(), logView);
+            Files.move(stage.resolve(target.getFileName()), target, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            Logs.appendLog(view, "下载失败，暂存保留在 " + stage);
+            Logs.appendLog(logView, "下载失败，暂存保留在 " + stage);
             throw e;
         }
-        Logs.appendLog(view, "已保存 " + target);
-        try {
-            Files.delete(stage);
-        } catch (IOException e) {
-            Logs.appendLog(view, "[警告] 空暂存目录未清理: " + stage);
-        }
-        unpackLocal(target, root, view);
+        Logs.appendLog(logView, "已保存 " + target);
+        deleteEmpty(stage, logView);
+        return target;
     }
 
     /**
-     * 压缩包解到下载根下的 gameserver/worldserver/commonserver，成功后删除压缩包。 不套日期目录，也不删除下载根。结束解压则保留压缩包和旧目录。
+     * 解压并只覆盖同名文件。解压或发布失败时保留压缩包，供重试。
+     *
+     * @param archive
+     *            压缩包
+     * @param root
+     *            本机根
+     * @param logView
+     *            页签
+     * @return 落地文件
+     * @throws IOException
+     *             失败
      */
-    private static void unpackLocal(Path archive, Path root, TaskLogView view) throws IOException {
+    private static List<File> unpackLocal(Path archive, Path root, TaskLogView logView) throws IOException {
         String name = archive.getFileName().toString();
         if (!name.endsWith(".tar.gz") && !name.endsWith(".zip")) {
-            return;
+            return new ArrayList<>();
         }
         Path tmp = Files.createTempDirectory(root, ".unpack-");
-        Unpack.begin();
-        ZipArchiveModule.Listener listener = Unpack.listen(view);
+        ZipArchiveModule.Listener listener = Logs.zipListener(logView);
         try {
-            Logs.appendLog(view, "解压 " + name);
+            Logs.appendLog(logView, "解压 " + name);
             ZipArchiveModule.unpack(archive.toFile(), tmp.toFile(), listener);
-            listener.checkpoint();
-            publish(tmp, root, listener);
+            List<File> published = new ArrayList<>();
+            merge(tmp.toFile(), tmp, root, published);
             Files.delete(archive);
-            Logs.appendLog(view, "已解压到 " + root + "，已删除 " + name);
-        } catch (IOException e) {
-            if (Unpack.stopped()) {
-                Logs.appendLog(view, "解压已结束，压缩包仍在 " + archive);
-                return;
-            }
-            throw e;
+            Logs.appendLog(logView, "已解压到 " + root + "，已删除 " + name);
+            return published;
         } finally {
             ZipArchiveModule.deleteRecursively(tmp.toFile(), listener);
-            Unpack.end();
         }
     }
 
     /**
-     * 把临时目录里的服目录挪到下载根，只替换这些目录。
+     * 按相对路径覆盖同名文件，不删除旁边的旧文件。
+     *
+     * @param dir
+     *            当前目录
+     * @param base
+     *            解压根
+     * @param root
+     *            本机根
+     * @param out
+     *            已落地文件
+     * @throws IOException
+     *             失败
      */
-    private static void publish(Path tmp, Path root, ZipArchiveModule.Listener listener) throws IOException {
-        File[] kids = tmp.toFile().listFiles();
+    private static void merge(File dir, Path base, Path root, List<File> out) throws IOException {
+        File[] kids = dir.listFiles();
         if (kids == null) {
             return;
         }
         for (File kid : kids) {
-            String kidName = kid.getName();
-            if (kidName.startsWith(".")) {
+            if (kid.getName().startsWith(".")) {
                 continue;
             }
-            Path dest = root.resolve(kidName).normalize();
-            if (!dest.startsWith(root) || dest.equals(root)) {
-                throw new IOException("拒绝解压到: " + dest);
+            if (kid.isDirectory()) {
+                merge(kid, base, root, out);
+                continue;
             }
-            if (Files.exists(dest) && !ZipArchiveModule.deleteRecursively(dest.toFile(), listener)) {
-                throw new IOException("无法替换: " + dest);
-            }
-            Files.move(kid.toPath(), dest);
+            moveFile(base.relativize(kid.toPath()), kid, root, out);
         }
+    }
+
+    /**
+     * 移动一个文件到下载根的相同相对路径。
+     *
+     * @param rel
+     *            相对路径
+     * @param kid
+     *            临时文件
+     * @param root
+     *            本机根
+     * @param out
+     *            已落地文件
+     * @throws IOException
+     *             失败
+     */
+    private static void moveFile(Path rel, File kid, Path root, List<File> out) throws IOException {
+        Path dest = root.resolve(rel).normalize();
+        if (!dest.startsWith(root) || dest.equals(root)) {
+            throw new IOException("拒绝解压到: " + dest);
+        }
+        if (Files.isDirectory(dest)) {
+            throw new IOException("目标是目录: " + dest);
+        }
+        Files.createDirectories(dest.getParent());
+        Files.move(kid.toPath(), dest, StandardCopyOption.REPLACE_EXISTING);
+        out.add(dest.toFile());
+    }
+
+    /**
+     * 删掉空的下载暂存目录。
+     *
+     * @param stage
+     *            暂存
+     * @param logView
+     *            页签
+     */
+    private static void deleteEmpty(Path stage, TaskLogView logView) {
+        try {
+            Files.delete(stage);
+        } catch (IOException e) {
+            Logs.appendLog(logView, "[警告] 空暂存目录未清理: " + stage);
+        }
+    }
+
+    /**
+     * @return 14 位时间，用作暂存目录和压缩包名
+     */
+    private static String stamp() {
+        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+    }
+
+    /**
+     * @return 测服下载页签
+     */
+    private static TaskLogView view() {
+        return Logs.bindLogView(LOG_KEY, TAB_TITLE, false);
     }
 }

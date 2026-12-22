@@ -256,13 +256,6 @@ public final class Port {
     }
 
     /**
-     * 判断是否应禁止强杀。svchost 即使服务枚举受权限限制也按共享宿主保护。
-     *
-     * @param info
-     *            进程详情
-     * @return 是否保护
-     */
-    /**
      * 弹出共享服务宿主保护提示。
      *
      * @param holds
@@ -283,7 +276,7 @@ public final class Port {
             }
         }
         message.append("请在 Windows 服务管理器中确认后单独停止服务。");
-        showMessage(message.toString(), "共享服务宿主", JOptionPane.WARNING_MESSAGE);
+        showMessage(message.toString());
     }
 
     /**
@@ -305,13 +298,9 @@ public final class Port {
      *
      * @param message
      *            内容
-     * @param title
-     *            标题
-     * @param type
-     *            JOptionPane 消息类型
      */
-    private static void showMessage(final String message, final String title, final int type) {
-        ViewUi.edtWait(() -> JOptionPane.showMessageDialog(null, message, title, type));
+    private static void showMessage(final String message) {
+        ViewUi.edtWait(() -> JOptionPane.showMessageDialog(null, message, "共享服务宿主", JOptionPane.WARNING_MESSAGE));
     }
 
     /**
@@ -365,10 +354,14 @@ public final class Port {
     /**
      * 读输入框整数。
      *
-     * @param field    输入框
-     * @param max      最大（含）
-     * @param rangeMsg 超范围提示
-     * @param nanMsg   非数字提示
+     * @param field
+     *            输入框
+     * @param max
+     *            最大（含）
+     * @param rangeMsg
+     *            超范围提示
+     * @param nanMsg
+     *            非数字提示
      * @return 合法值，否则 null
      */
     private static Integer readInt(JTextField field, int max, String rangeMsg, String nanMsg) {

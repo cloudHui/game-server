@@ -28,7 +28,16 @@ spring:
       max-request-size: ${PHOTO_MAX_REQUEST_BYTES:500MB}
 
 arpu:
-  check-url: ${ARPU_CHECK_URL:https://arpu.151365.cc/check}
+  base-url: ${ARPU_BASE_URL:https://ysmapp.bj.10086.cn}
+  channel: ${ARPU_CHANNEL:app_share}
+  code: ${ARPU_CODE:HB01006}
+  poll:
+    enabled: ${ARPU_POLL_ENABLED:true}
+    cron: ${ARPU_POLL_CRON:0 0 9 1,15 * *}
+    zone: ${ARPU_POLL_ZONE:Asia/Shanghai}
+    recipient: ${ARPU_POLL_RECIPIENT:${REPORT_RECIPIENT:}}
+    data-file: ${ARPU_POLL_DATA_FILE:data/arpu-poll.json}
+    default-phones: ${ARPU_POLL_DEFAULT_PHONES:15340148704}
 
 hub:
   root: ${HUB_ROOT:${user.dir}}

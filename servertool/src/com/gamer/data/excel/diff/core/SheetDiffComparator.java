@@ -3,6 +3,7 @@ package com.gamer.data.excel.diff.core;
 import static com.gamer.data.excel.ui.ViewUtils.objectsNotEqual;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -10,8 +11,10 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.gamer.data.gdg.excel.XlsxOpcSession;
+import com.gamer.data.gdg.util.DataType;
 import com.gamer.data.read.GdData;
 import com.gamer.data.read.GdFileReader;
+import com.gamer.data.read.GdHeader;
 import com.gamer.data.read.GdIdRowDiff;
 
 /**
@@ -111,6 +114,46 @@ public final class SheetDiffComparator {
         deletedColumns.removeAll(currCols);
         GdIdRowDiff.Result diff = GdIdRowDiff.compare(srcData, currData);
         return GdIdRowDiff.toLogLines(path, addedColumns, deletedColumns, diff);
+    }
+
+    /**
+     * 数据对比失败时逐列比较仍可读取的表头。
+     */
+    static List<String> compareGdHeaders(File srcGd, File currGd) throws IOException {
+        GdHeader src = GdFileReader.readHeaderForDiff(srcGd);
+        GdHeader curr = GdFileReader.readHeaderForDiff(currGd);
+        List<String> lines = new ArrayList<>();
+        for (String name : curr.columnNames) {
+            String currentType = gdColumnType(curr, name);
+            if (!src.columnNames.contains(name)) {
+                lines.add("新增列 [" + name + "]（" + currentType + "）");
+                continue;
+            }
+            String oldType = gdColumnType(src, name);
+            if (!oldType.equals(currentType)) {
+                lines.add("列 [" + name + "] 类型：归档 " + oldType + " → 本次生成 " + currentType);
+            }
+        }
+        for (String name : src.columnNames) {
+            if (!curr.columnNames.contains(name)) {
+                lines.add("删除列 [" + name + "]（归档 " + gdColumnType(src, name) + "）");
+            }
+        }
+        return lines;
+    }
+
+    private static String gdColumnType(GdHeader header, String name) {
+        int index = header.columnNames.indexOf(name);
+        if (index >= header.columnTypes.size()) {
+            return "缺少类型";
+        }
+        String code = header.columnTypes.get(index);
+        for (DataType type : DataType.values()) {
+            if (type.getShortName().equals(code)) {
+                return type.getName();
+            }
+        }
+        return code;
     }
 
     private static void appendHeaderDiffLine(List<String> lines, String[][] sourceHead, String[][] currHead,

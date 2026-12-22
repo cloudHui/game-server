@@ -34,7 +34,7 @@ final class ViewTabUi extends BasicTabbedPaneUI {
         darkShadow = ViewPalette.LINE;
         focus = ViewPalette.SELECT;
         tabAreaInsets = new Insets(4, 8, 0, 8);
-        tabInsets = new Insets(8, 14, 8, 14);
+        tabInsets = header ? new Insets(8, 14, 8, 14) : new Insets(6, 8, 6, 8);
         selectedTabPadInsets = new Insets(0, 0, 0, 0);
         contentBorderInsets = new Insets(0, 0, 0, 0);
         tabRunOverlay = 0;

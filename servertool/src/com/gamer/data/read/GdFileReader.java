@@ -7,6 +7,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +23,9 @@ import com.gamer.data.excel.core.PagedTablePage;
  * @date 2025/12/05
  */
 public class GdFileReader {
+
+    /** 行数、列数、列名长度和列类型长度各占 4 字节。 */
+    private static final int FIXED_HEADER_BYTES = 16;
 
     /**
      * 打开 GD 分页上下文：读盘一次，解析表头并建立行偏移索引。
@@ -217,11 +221,39 @@ public class GdFileReader {
      * 解析GD 文件头部
      */
     private static GdHeader parseHeader(ByteBuffer buffer) {
+        return parseHeader(buffer, true);
+    }
+
+    /**
+     * 读取可解析的表头供差异诊断，即使列名与类型数量不一致也保留元数据。
+     */
+    public static GdHeader readHeaderForDiff(File gdFile) throws IOException {
+        RandomAccessFile file = new RandomAccessFile(gdFile, "r");
+        try {
+            byte[] fixedHeader = new byte[FIXED_HEADER_BYTES];
+            file.readFully(fixedHeader);
+            ByteBuffer lengths = ByteBuffer.wrap(fixedHeader).order(ByteOrder.LITTLE_ENDIAN);
+            int nameBytes = lengths.getInt(8);
+            int typeBytes = lengths.getInt(12);
+            long totalBytes = (long) FIXED_HEADER_BYTES + nameBytes + typeBytes;
+            if (nameBytes < 0 || typeBytes < 0 || totalBytes > file.length() || totalBytes > Integer.MAX_VALUE) {
+                throw new IOException("GD文件格式错误: 表头元数据长度异常");
+            }
+            byte[] header = new byte[(int) totalBytes];
+            System.arraycopy(fixedHeader, 0, header, 0, FIXED_HEADER_BYTES);
+            file.readFully(header, FIXED_HEADER_BYTES, header.length - FIXED_HEADER_BYTES);
+            return parseHeader(ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN), false);
+        } finally {
+            file.close();
+        }
+    }
+
+    private static GdHeader parseHeader(ByteBuffer buffer, boolean validateColumnCounts) {
         GdHeader header = new GdHeader();
 
         try {
             // 读取第一部分的16字节
-            if (buffer.remaining() < 16) {
+            if (buffer.remaining() < FIXED_HEADER_BYTES) {
                 throw new RuntimeException("GD文件格式错误: 头部信息不足");
             }
 
@@ -274,6 +306,9 @@ public class GdFileReader {
             }
 
             // 验证列名和列类型数量是否匹配
+            if (!validateColumnCounts) {
+                return header;
+            }
             if (header.columnNames.size() != header.columnTypes.size()) {
                 throw new RuntimeException(String.format("GD文件格式错误: 列名数量(%d)与列类型数量(%d)不匹配", header.columnNames.size(),
                     header.columnTypes.size()));

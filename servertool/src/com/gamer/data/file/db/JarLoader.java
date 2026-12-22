@@ -4,6 +4,8 @@ import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
 
+import com.gamer.data.util.IoUtils;
+
 /**
  * 懒加载 mysql / proto 外挂 jar，并在 jar 变更时重建 ClassLoader。
  */
@@ -71,7 +73,7 @@ public final class JarLoader {
             && libMod == protobufJavaJarModified) {
             return protoLoader;
         }
-        closeQuietly(protoLoader);
+        IoUtils.closeQuietly(protoLoader);
         URL[] urls = new URL[] {protoJar.toURI().toURL(), protobufJavaJar.toURI().toURL()};
         protoLoader = new URLClassLoader(urls, JarLoader.class.getClassLoader());
         this.protoJarPath = protoJarPath;
@@ -85,8 +87,8 @@ public final class JarLoader {
      * 强制丢弃已加载的 ClassLoader（供「重载 proto jar」按钮使用）。
      */
     public synchronized void invalidateAll() {
-        closeQuietly(mysqlLoader);
-        closeQuietly(protoLoader);
+        IoUtils.closeQuietly(mysqlLoader);
+        IoUtils.closeQuietly(protoLoader);
         mysqlLoader = null;
         protoLoader = null;
         mysqlJarModified = 0;
@@ -104,7 +106,7 @@ public final class JarLoader {
         if (loader != null && jarPath.equals(cachedPath) && modified == cachedModified) {
             return loader;
         }
-        closeQuietly(loader);
+        IoUtils.closeQuietly(loader);
         return new URLClassLoader(new URL[] {jarFile.toURI().toURL()}, JarLoader.class.getClassLoader());
     }
 
@@ -129,16 +131,4 @@ public final class JarLoader {
         return file.isFile() ? file.lastModified() : 0L;
     }
 
-    /**
-     * 关闭 ClassLoader，忽略异常。
-     */
-    private void closeQuietly(URLClassLoader loader) {
-        if (loader != null) {
-            try {
-                loader.close();
-            } catch (Exception ignored) {
-                // 关闭失败不影响后续重建
-            }
-        }
-    }
 }

@@ -1,14 +1,13 @@
 package com.gamer.data.excel.diff.ui.scan;
 
-import static com.gamer.data.excel.ui.ViewUtils.formatFileSizeForLog;
-
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
-import com.gamer.data.log.Log;
 import com.gamer.data.gdg.excel.ExcelOperate;
 import com.gamer.data.gdg.progress.GdProgressContext;
+import com.gamer.data.log.Log;
+import com.gamer.data.util.IoUtils;
 
 /**
  * 扫描上层 / 当前目录 xlsx 并登记可读文件（不打开 Workbook）。
@@ -106,7 +105,7 @@ public final class DiffFileScanSupport {
                 progressSink.onProgress(fileNo, scanTotal, file.getName());
             }
             batch.logIndexedProgress(fileNo, scanTotal,
-                "登记 " + file.getName() + " (" + formatFileSizeForLog(file.length()) + ")");
+                "登记 " + file.getName() + " (" + IoUtils.formatFileSize(file.length()) + ")");
             ExcelOperate eo = new ExcelOperate(file);
             if (eo.probeReadable(log)) {
                 map.put(file.getName(), eo);

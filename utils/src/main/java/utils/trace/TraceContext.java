@@ -75,6 +75,8 @@ public class TraceContext {
         MDC.remove(TRACE_KEY);
         MDC.remove(USER_KEY);
         MDC.remove(TABLE_KEY);
-        logger.debug("链路追踪结束, traceId: {}", traceId);
+        if (traceId != null) {
+            logger.debug("链路追踪结束, traceId: {}", traceId);
+        }
     }
 }

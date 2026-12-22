@@ -57,14 +57,6 @@ public class ViewUtils {
             return Arrays.equals((String[])array1, (String[])array2);
         }
 
-        // 处理二维数组
-        if (array1 instanceof int[][] && array2 instanceof int[][]) {
-            return deepEqualsInt2D((int[][])array1, (int[][])array2);
-        }
-        if (array1 instanceof String[][] && array2 instanceof String[][]) {
-            return deepEqualsString2D((String[][])array1, (String[][])array2);
-        }
-
         // 处理Object数组
         if (array1 instanceof Object[] && array2 instanceof Object[]) {
             return Arrays.deepEquals((Object[])array1, (Object[])array2);
@@ -167,44 +159,6 @@ public class ViewUtils {
     }
 
     /**
-     * 深度比较二维整数数组
-     */
-    public static boolean deepEqualsInt2D(int[][] arr1, int[][] arr2) {
-        if (arr1 == arr2)
-            return true;
-        if (arr1 == null || arr2 == null)
-            return false;
-        if (arr1.length != arr2.length)
-            return false;
-
-        for (int i = 0; i < arr1.length; i++) {
-            if (!Arrays.equals(arr1[i], arr2[i])) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
-     * 深度比较二维字符串数组
-     */
-    public static boolean deepEqualsString2D(String[][] arr1, String[][] arr2) {
-        if (arr1 == arr2)
-            return true;
-        if (arr1 == null || arr2 == null)
-            return false;
-        if (arr1.length != arr2.length)
-            return false;
-
-        for (int i = 0; i < arr1.length; i++) {
-            if (!Arrays.equals(arr1[i], arr2[i])) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /**
      * 获取数值
      */
     public static double getNumericValue(Object obj) {
@@ -232,22 +186,6 @@ public class ViewUtils {
      */
     private static boolean isNumericType(Object obj) {
         return obj instanceof Number || (obj instanceof String && isNumericString((String)obj));
-    }
-
-    /**
-     * 格式化文件大小供日志展示。
-     *
-     * @param bytes 字节数
-     * @return 如 {@code 34 MB}
-     */
-    public static String formatFileSizeForLog(long bytes) {
-        if (bytes < 1024L) {
-            return bytes + " B";
-        }
-        if (bytes < 1024L * 1024L) {
-            return (bytes / 1024L) + " KB";
-        }
-        return (bytes / (1024L * 1024L)) + " MB";
     }
 
     /**

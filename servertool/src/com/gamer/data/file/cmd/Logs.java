@@ -63,6 +63,7 @@ public final class Logs {
         SHORT.put("客户端下载", "下载");
         SHORT.put("清理以前日志", "清日志");
         SHORT.put("测服下载", "拉日志");
+        SHORT.put("Antigravity 重置公告", "重置公告");
     }
 
     private Logs() {}
@@ -125,6 +126,7 @@ public final class Logs {
     public static void bindExecutable(String logKey, String title, Runnable action) {
         TaskLogView view = bindLogView(logKey, title, false);
         view.executeAction = action;
+        refreshExecuteButton(view.tabs);
     }
 
     /**
@@ -177,7 +179,22 @@ public final class Logs {
     }
 
     /**
-     * 底栏：执行 / 清空当前页。
+     * 右侧日志：页签加清空。同步页和下载日志共用，不放执行按钮。
+     *
+     * @param tabs
+     *            日志栏
+     * @return 右侧
+     */
+    public static JPanel side(JTabbedPane tabs) {
+        JPanel pane = new JPanel(new BorderLayout(0, 4));
+        pane.setOpaque(false);
+        pane.add(tabs, BorderLayout.CENTER);
+        pane.add(ViewUi.line(ViewUi.click("清空日志", () -> clearSelected(tabs, null))), BorderLayout.SOUTH);
+        return pane;
+    }
+
+    /**
+     * 底栏：执行 / 清空当前页。常用任务用，页签上有可执行项。
      *
      * @param tabs
      *            日志栏
@@ -188,8 +205,11 @@ public final class Logs {
      * @return 底栏
      */
     public static JPanel execBar(JTabbedPane tabs, String hint, String clearNote) {
-        return ViewUi.bar(hint, ViewUi.click("执行", () -> executeSelected(tabs)),
-            ViewUi.click("清空日志", () -> clearSelected(tabs, clearNote)));
+        JButton execute = ViewUi.click("执行", () -> executeSelected(tabs));
+        tabs.putClientProperty("log.execute", execute);
+        tabs.addChangeListener(e -> refreshExecuteButton(tabs));
+        refreshExecuteButton(tabs);
+        return ViewUi.bar(hint, execute, ViewUi.click("清空日志", () -> clearSelected(tabs, clearNote)));
     }
 
     /**
@@ -284,7 +304,9 @@ public final class Logs {
         if (selectTab) {
             select(view);
         }
-        view.executeAction.run();
+        if (view.executeEnabled) {
+            view.executeAction.run();
+        }
     }
 
     /**
@@ -457,16 +479,16 @@ public final class Logs {
             appendLog(logView, prefix + "null");
             return;
         }
-        appendLog(logView, prefix + error.toString());
+        appendLog(logView, prefix + error);
         Throwable current = error;
         int depth = 0;
         while (current != null && depth < 8) {
             if (depth > 0) {
-                appendLog(logView, "Caused by: " + current.toString());
+                appendLog(logView, "Caused by: " + current);
             }
             StackTraceElement[] stack = current.getStackTrace();
-            for (int i = 0; i < stack.length; i++) {
-                appendLog(logView, "  at " + stack[i].toString());
+            for (StackTraceElement stackTraceElement : stack) {
+                appendLog(logView, "  at " + stackTraceElement.toString());
             }
             current = current.getCause();
             depth++;
@@ -626,6 +648,37 @@ public final class Logs {
         JPanel tabComponent = tabHead(logView.tabLabel);
         wireTabClick(tabComponent, logView);
         tabs.setTabComponentAt(index, tabComponent);
+    }
+
+    /**
+     * 设置任务能否再次执行；须在 EDT 调用。
+     * @param view 日志视图
+     * @param enabled 是否允许执行
+     */
+    public static void setExecuteEnabled(TaskLogView view, boolean enabled) {
+        view.executeEnabled = enabled;
+        refreshExecuteButton(view.tabs);
+    }
+
+    private static void refreshExecuteButton(JTabbedPane tabs) {
+        JButton button = (JButton)tabs.getClientProperty("log.execute");
+        TaskLogView view = selected(tabs);
+        if (button != null) {
+            button.setEnabled(view != null && view.executeAction != null && view.executeEnabled);
+        }
+    }
+
+    /**
+     * 在所属日志状态栏右侧添加操作；须在 EDT 调用。
+     * @param view 日志视图
+     * @param action 状态栏操作按钮
+     */
+    public static void addStatusAction(TaskLogView view, JButton action) {
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBackground(ViewUi.STATUS);
+        bar.add(view.statusLabel, BorderLayout.CENTER);
+        bar.add(action, BorderLayout.EAST);
+        view.container.add(bar, BorderLayout.NORTH);
     }
 
     private static void wireTabClick(Component component, final TaskLogView logView) {

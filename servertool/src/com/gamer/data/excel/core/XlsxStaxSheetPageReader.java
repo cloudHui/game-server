@@ -3,11 +3,8 @@ package com.gamer.data.excel.core;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLEventReader;
@@ -25,8 +22,10 @@ import org.apache.poi.xssf.model.StylesTable;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 
 import com.gamer.data.gdg.excel.XlsxOpcSession;
+import com.gamer.data.gdg.excel.XlsxStreams;
 import com.gamer.data.gdg.excel.XlsxStyles;
 import com.gamer.data.gdg.util.GdDataFormatter;
+import com.gamer.data.util.IoUtils;
 
 /**
  * xlsx StAX 分页读取：跳过非目标行整段 XML 子树，深页翻页不必解析中间行单元格。
@@ -37,9 +36,6 @@ public final class XlsxStaxSheetPageReader {
 
     /** 表头行数，数据区从第 5 行（0-based）起 */
     private static final int HEADER_ROWS = 5;
-
-    /** 同一 xlsx 并发读时串行化 */
-    private static final Map<String, Object> READ_LOCKS = new ConcurrentHashMap<String, Object>();
 
     /**
      * 禁止实例化。
@@ -85,7 +81,7 @@ public final class XlsxStaxSheetPageReader {
      */
     public static PagedTablePage readPage(File file, String sheetName, int startDataIndex, int pageSize,
         XlsxStyles.Warn styleWarn) throws Exception {
-        synchronized (readLockFor(file)) {
+        synchronized (XlsxStreams.readLockFor(file)) {
             return readPageUnlocked(file, sheetName, startDataIndex, pageSize, styleWarn);
         }
     }
@@ -102,7 +98,7 @@ public final class XlsxStaxSheetPageReader {
             ReadOnlySharedStringsTable sst = new ReadOnlySharedStringsTable(session.getPackage());
             XSSFReader xssfReader = session.getReader();
             StylesTable styles = XlsxStyles.read(xssfReader, styleWarn);
-            sheetStream = openSheetStream(xssfReader, sheetName);
+            sheetStream = XlsxStreams.openSheetStream(xssfReader, sheetName);
             if (sheetStream == null) {
                 throw new IllegalArgumentException("找不到sheet: " + sheetName);
             }
@@ -122,7 +118,7 @@ public final class XlsxStaxSheetPageReader {
                     continue;
                 }
                 StartElement start = event.asStartElement();
-                if (!"row".equals(localName(start))) {
+                if (!"row".equals(localName(start.getName()))) {
                     continue;
                 }
 
@@ -150,8 +146,10 @@ public final class XlsxStaxSheetPageReader {
 
             return new PagedTablePage(pageRows, PagedTablePage.UNKNOWN_TOTAL_ROWS, hasNext);
         } finally {
-            closeQuietly(eventReader);
-            closeQuietly(sheetStream);
+            if (eventReader != null) {
+                IoUtils.closeQuietly(eventReader::close);
+            }
+            IoUtils.closeQuietly(sheetStream);
             session.close();
         }
     }
@@ -200,11 +198,11 @@ public final class XlsxStaxSheetPageReader {
             XMLEvent event = reader.nextEvent();
             if (event.isStartElement()) {
                 StartElement start = event.asStartElement();
-                if ("c".equals(localName(start))) {
+                if ("c".equals(localName(start.getName()))) {
                     parseOneCell(start, reader, colValues, sst, formatter, styles);
                 }
             } else if (event.isEndElement()) {
-                if ("row".equals(localName(event.asEndElement()))) {
+                if ("row".equals(localName(event.asEndElement().getName()))) {
                     break;
                 }
             }
@@ -238,7 +236,7 @@ public final class XlsxStaxSheetPageReader {
             XMLEvent event = reader.nextEvent();
             if (event.isStartElement()) {
                 depth++;
-                String name = localName(event.asStartElement());
+                String name = localName(event.asStartElement().getName());
                 if ("v".equals(name)) {
                     inV = true;
                     buf.setLength(0);
@@ -252,7 +250,7 @@ public final class XlsxStaxSheetPageReader {
                 }
             } else if (event.isEndElement()) {
                 EndElement end = event.asEndElement();
-                String name = localName(end);
+                String name = localName(end.getName());
                 if ("v".equals(name)) {
                     valueText = buf.toString();
                     inV = false;
@@ -346,36 +344,6 @@ public final class XlsxStaxSheetPageReader {
     }
 
     /**
-     * 取元素本地名。
-     */
-    private static String localName(StartElement element) {
-        if (element == null) {
-            return "";
-        }
-        QName name = element.getName();
-        if (name == null) {
-            return "";
-        }
-        String local = name.getLocalPart();
-        return local == null ? "" : local;
-    }
-
-    /**
-     * 取元素本地名。
-     */
-    private static String localName(EndElement element) {
-        if (element == null) {
-            return "";
-        }
-        QName name = element.getName();
-        if (name == null) {
-            return "";
-        }
-        String local = name.getLocalPart();
-        return local == null ? "" : local;
-    }
-
-    /**
      * 取属性值。
      */
     private static String getAttribute(StartElement element, String attrName) {
@@ -404,60 +372,8 @@ public final class XlsxStaxSheetPageReader {
         }
     }
 
-    /**
-     * 按名称打开 Sheet 流。
-     */
-    private static InputStream openSheetStream(XSSFReader reader, String targetName) throws Exception {
-        Iterator<InputStream> sheets = reader.getSheetsData();
-        XSSFReader.SheetIterator shIt = (XSSFReader.SheetIterator)sheets;
-        while (shIt.hasNext()) {
-            InputStream stream = shIt.next();
-            String name = shIt.getSheetName();
-            if (name != null && name.equals(targetName)) {
-                return stream;
-            }
-            closeQuietly(stream);
-        }
-        return null;
-    }
-
-    /**
-     * 文件级读锁。
-     */
-    private static Object readLockFor(File xlsxFile) throws Exception {
-        String key = xlsxFile.getCanonicalPath();
-        Object lock = READ_LOCKS.get(key);
-        if (lock == null) {
-            Object created = new Object();
-            Object existing = READ_LOCKS.putIfAbsent(key, created);
-            lock = existing != null ? existing : created;
-        }
-        return lock;
-    }
-
-    /**
-     * 关闭流。
-     */
-    private static void closeQuietly(InputStream in) {
-        if (in == null) {
-            return;
-        }
-        try {
-            in.close();
-        } catch (Exception ignored) {
-        }
-    }
-
-    /**
-     * 关闭事件读取器。
-     */
-    private static void closeQuietly(XMLEventReader reader) {
-        if (reader == null) {
-            return;
-        }
-        try {
-            reader.close();
-        } catch (Exception ignored) {
-        }
+    /** @param name 元素名 @return 元素的本地名，空名称返回空串 */
+    private static String localName(QName name) {
+        return name == null ? "" : name.getLocalPart();
     }
 }

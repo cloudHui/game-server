@@ -1,6 +1,7 @@
 package com.gamer.data.mpcserver.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.gamer.data.util.IoUtils;
 
 /**
  * mcpserver 内部通用小工具集合（保持轻量、无外部依赖）。
@@ -118,16 +119,28 @@ public final class McpUtils {
         return s == null ? "" : s;
     }
 
+    /** @param resource 需要安静释放的资源，可为空 */
+    public static void tryClose(AutoCloseable resource) {
+        IoUtils.closeQuietly(resource);
+    }
+
     /**
-     * 安静关闭资源（忽略 close 异常）。
+     * 正数参数统一回退默认值并限制上限。
+     *
+     * @param val 请求值，可为空
+     * @param def 空值或非正数使用的默认值
+     * @param max 最大允许值
+     * @return 生效值
      */
-    public static void tryClose(AutoCloseable c) {
-        try {
-            if (c != null) {
-                c.close();
-            }
-        } catch (Exception ignored) {
+    public static int normalizePositiveInt(Integer val, int def, int max) {
+        int v = val == null ? def : val;
+        if (v <= 0) {
+            v = def;
         }
+        if (v > max) {
+            v = max;
+        }
+        return v;
     }
 }
 

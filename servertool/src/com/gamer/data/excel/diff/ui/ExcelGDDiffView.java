@@ -1,12 +1,13 @@
 package com.gamer.data.excel.diff.ui;
 
-import static com.gamer.data.excel.framework.BaseCheck.GD;
-
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Dimension;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JComponent;
@@ -22,8 +23,10 @@ import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
-import com.gamer.data.excel.diff.gd.ViewFixedLineLog;
+import com.gamer.data.excel.diff.core.GdArchiveRebuild;
+import com.gamer.data.excel.diff.core.SheetDiffComparator;
 import com.gamer.data.excel.diff.gd.ProgressLogFactory;
+import com.gamer.data.excel.diff.gd.ViewFixedLineLog;
 import com.gamer.data.excel.diff.limit.LimitSvnSync;
 import com.gamer.data.excel.diff.ui.busy.DiffBusyUi;
 import com.gamer.data.excel.diff.ui.filetable.DiffFileTablesModule;
@@ -36,18 +39,20 @@ import com.gamer.data.excel.diff.util.SvnChangedXlsxPuller;
 import com.gamer.data.excel.diff.util.ViewFileCopyUtil;
 import com.gamer.data.excel.framework.AbstractViewFrameCore;
 import com.gamer.data.excel.framework.BaseCheck;
-import com.gamer.data.log.Log;
-import com.gamer.data.excel.ui.ViewTasks;
 import com.gamer.data.excel.ui.ViewDesktopUtil;
-import com.gamer.data.excel.ui.ViewEdtUtil;
-import com.gamer.data.ui.ViewUi;
+import com.gamer.data.excel.ui.ViewTasks;
 import com.gamer.data.gdg.excel.ExcelOperate;
 import com.gamer.data.gdg.progress.GdProgressContext;
+import com.gamer.data.gdg.util.GdPathUtil;
 import com.gamer.data.limit.ColumnLengthLimitStore;
 import com.gamer.data.limit.LimitPathUtil;
+import com.gamer.data.log.Log;
 import com.gamer.data.map.grid.MapRingUtil;
 import com.gamer.data.map.ui.MapViewerPanel;
 import com.gamer.data.message.Util;
+import com.gamer.data.ui.ViewUi;
+
+import static com.gamer.data.excel.framework.BaseCheck.GD;
 
 /**
  * Excel / GD 对比主窗口（编排层）。
@@ -132,7 +137,12 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
         JPanel root = new JPanel(new BorderLayout(0, 8));
         root.setOpaque(false);
         root.add(DiffSideToolbar.build(this::reloadCurrentDirFiles, this::pullChangedXlsxFiles, this::generateGdFiles,
-            this::copyFilesToTargetDirsNew, this::confirmAndDeleteAllCurrExcelGd, busyUi::registerLockButton),
+            this::copyFilesToTargetDirsNew, new Runnable() {
+                @Override
+                public void run() {
+                    rebuildSelectedWorkbookArchive();
+                }
+            }, this::confirmAndDeleteAllCurrExcelGd, busyUi::registerLockButton),
             BorderLayout.NORTH);
         root.add(createExcelFileDisplayPanel(), BorderLayout.CENTER);
         return root;
@@ -258,7 +268,7 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
             }
             ViewFileCopyUtil.copyIntoDirectory(sourceFile, fileName, baseCheck.CURR_DIR,
                 message -> logMessageOnEdt(message, false));
-            ViewEdtUtil.run(() -> finishCopyFromParentOnEdt(fileName));
+            ViewUi.edt(() -> finishCopyFromParentOnEdt(fileName));
         } catch (Exception ex) {
             logMessageOnEdt("复制失败: " + fileName + " - " + ex.getMessage(), true);
             busyUi.setStatus("状态：就绪");
@@ -351,6 +361,81 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
         startBackgroundOperation("生成GD", "GdGenerate", "开始生成 GD 文件，请勿重复点击按钮…", this::runGenerateGdFilesAsync);
     }
 
+    /**
+     * 选择当前工作簿中的异常归档，使用上层同名工作簿重建。
+     */
+    private void rebuildSelectedWorkbookArchive() {
+        String fileName = fileTables.getSelectedCurrFileName();
+        final ExcelOperate current = fileMap.get(fileName);
+        final File source = fileTables.getParentFileMap().get(fileName);
+        if (current == null) {
+            logMessage("请先选中右侧需要重建归档的 Excel 文件", true);
+            return;
+        }
+        if (source == null || !source.isFile()) {
+            logMessage("上层目录找不到原表：" + fileName, true);
+            return;
+        }
+        startBackgroundOperation("重建归档 GD", "GdArchiveRebuild", "正在检查归档 GD 表头…",
+            new ViewTasks.Task<GdProgressContext>() {
+                @Override
+                public void run(GdProgressContext progress) throws Exception {
+                    rebuildOneArchive(current, source, progress);
+                }
+            });
+    }
+
+    private void rebuildOneArchive(ExcelOperate current, final File source, GdProgressContext progress)
+        throws Exception {
+        if (current.probeNotSheetNames(progress.getLog())) {
+            return;
+        }
+        final List<String> candidates = new ArrayList<>();
+        for (String sheet : current.getConfigSheetNames()) {
+            if (!GdPathUtil.currGdFile(baseCheck.CURR_DIR, sheet).isFile()) {
+                continue;
+            }
+            if (GdArchiveRebuild.needsRebuild(baseCheck.GD_PATH, sheet)) {
+                candidates.add(sheet);
+            }
+        }
+        if (candidates.isEmpty()) {
+            progress.logDone("没有找到已生成 GD 且归档列名与类型数量不一致的页签");
+            return;
+        }
+        final AtomicReference<String> selected = new AtomicReference<>();
+        ViewUi.edtWait(new Runnable() {
+            @Override
+            public void run() {
+                selected.set((String) JOptionPane.showInputDialog(ExcelGDDiffView.this,
+                    "将使用上层原表 " + source.getName() + " 重建所选页签，并替换对应的旧归档 GD。\n请选择页签：",
+                    "重建归档 GD", JOptionPane.QUESTION_MESSAGE, null, candidates.toArray(), candidates.get(0)));
+            }
+        });
+        String sheet = selected.get();
+        if (sheet == null) {
+            return;
+        }
+        long startMs = System.currentTimeMillis();
+        GdArchiveRebuild.rebuild(source, baseCheck.GD_PATH, sheet,
+            new GdProgressContext(1, 1, source.getName(), progress.getLog()));
+        progress.logSummaryDone(startMs, "已重建归档：" + sheet + ".gd，正在重新对比");
+        File archive = GdPathUtil.archiveGdFile(baseCheck.GD_PATH, sheet);
+        File generated = GdPathUtil.currGdFile(baseCheck.CURR_DIR, sheet);
+        if (!generated.isFile()) {
+            progress.logError("归档已重建，当前 GD 已不存在，无法重新对比：" + generated.getName());
+            return;
+        }
+        List<String> differences = SheetDiffComparator.compareGdFiles(archive, generated);
+        if (differences.isEmpty()) {
+            progress.logDone("重新对比完成，页签 [" + sheet + "] 无差异");
+        } else {
+            for (String line : differences) {
+                progress.getLog().logMessage(line);
+            }
+        }
+    }
+
     private void runGenerateGdFilesAsync(final GdProgressContext batch) {
         final long startMs = busyUi.getOperationStartMs();
         try {
@@ -376,7 +461,7 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
         final DiffGdGenerateSupport.Outcome outcome) {
         final String summary = "GD 生成汇总: 成功 " + outcome.okFiles + " 个文件(" + outcome.okSheets + " 个Sheet), 失败 "
             + outcome.failFiles + " 个";
-        ViewEdtUtil.run(() -> {
+        ViewUi.edt(() -> {
             if (outcome.failFiles > 0) {
                 batch.logError(summary + "，耗时 " + GdProgressContext.formatElapsed(startMs));
             } else {
@@ -438,7 +523,7 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
         try {
             if (baseCheck.CURR_DIR == null || !baseCheck.CURR_DIR.exists()) {
                 batch.logError("当前目录不存在: " + (baseCheck.CURR_DIR != null ? baseCheck.CURR_DIR.getPath() : "null"));
-                ViewEdtUtil.run(this::showExcelFileList);
+                ViewUi.edt(this::showExcelFileList);
                 return;
             }
             Map<String, File> newParentMap = fileScan.scanParentDir(baseCheck.CURR_DIR, batch);
@@ -455,7 +540,7 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
             final String doneMsg = (fromReload ? "重加载完成，当前目录可用 " : "当前目录找到 ") + fileCount + " 个 Excel 文件"
                 + (scanTotal > fileCount ? "（" + (scanTotal - fileCount) + " 个校验失败已跳过）" : "");
             // 先刷新台账（不选中），再对 SVN 候选做内容对比
-            ViewEdtUtil.runAndWait(() -> {
+            ViewUi.edtWait(() -> {
                 fileTables.applyParentScan(newParentMap, newParentSvnMap);
                 for (Map.Entry<String, ExcelOperate> entry : newFileMap.entrySet()) {
                     fileMap.put(entry.getKey(), entry.getValue());
@@ -467,7 +552,7 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
             candidateScanner.compareSvnCandidates(fileMap, batch.getLog());
         } catch (Exception e) {
             batch.logError("加载 Excel 文件列表失败: " + e.getMessage());
-            ViewEdtUtil.run(this::showExcelFileList);
+            ViewUi.edt(this::showExcelFileList);
         }
     }
 
@@ -541,9 +626,9 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
                     }
                 };
                 if (syncOnEdt) {
-                    ViewEdtUtil.runAndWait(task);
+                    ViewUi.edtWait(task);
                 } else {
-                    ViewEdtUtil.run(task);
+                    ViewUi.edt(task);
                 }
             }
         });
@@ -572,6 +657,6 @@ public class ExcelGDDiffView extends AbstractViewFrameCore {
     }
 
     private void logMessageOnEdt(final String message, final boolean redShow) {
-        ViewEdtUtil.run(() -> ExcelGDDiffView.this.logMessage(message, redShow));
+        ViewUi.edt(() -> ExcelGDDiffView.this.logMessage(message, redShow));
     }
 }

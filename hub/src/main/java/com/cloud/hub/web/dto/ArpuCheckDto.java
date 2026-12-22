@@ -18,6 +18,12 @@ public class ArpuCheckDto {
     /** 可选的会话标识 */
     private String sessionId;
 
+    /** 可选的业务活动标识（如 anxin / double_flow） */
+    private String bizKey;
+
+    /** 可选的通知邮箱（留空使用服务端默认收件人） */
+    private String email;
+
     public String getPhoneNo() {
         return phoneNo;
     }
@@ -32,5 +38,21 @@ public class ArpuCheckDto {
 
     public void setSessionId(String sessionId) {
         this.sessionId = sessionId;
+    }
+
+    public String getBizKey() {
+        return bizKey;
+    }
+
+    public void setBizKey(String bizKey) {
+        this.bizKey = bizKey;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 }

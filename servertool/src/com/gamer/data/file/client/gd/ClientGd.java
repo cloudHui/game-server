@@ -29,8 +29,8 @@ public final class ClientGd {
      */
     static boolean generate(ClientGdLog.Ui log) {
         File excelDir = PathConfig.excelDir();
-        if (excelDir == null || !excelDir.isDirectory()) {
-            log.line("Excel 目录不存在: " + (excelDir != null ? excelDir.getAbsolutePath() : "null"));
+        if (!excelDir.isDirectory()) {
+            log.line("Excel 目录不存在: " + excelDir.getAbsolutePath());
             return false;
         }
         SvnChangedXlsxPuller.ChangedLoadResult load = SvnChangedXlsxPuller.loadChangedXlsx(excelDir, log::line);

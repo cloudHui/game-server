@@ -108,7 +108,7 @@ public final class SearchKeyDispatcher implements KeyEventDispatcher {
         if (!isRootTabSelected() || searchPanel.hasNotActiveScope()) {
             return false;
         }
-        // 搜索框已聚焦时由 JTextField 原生处理，避免重复追加
+        // 搜索框已聚焦时走框上的按键（Esc 清空），避免字符被追加两次
         if (searchPanel.isSearchFieldFocused()) {
             return false;
         }

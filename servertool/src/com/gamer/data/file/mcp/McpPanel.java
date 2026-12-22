@@ -76,7 +76,7 @@ public final class McpPanel {
         Logs.appendLog(view, "");
         Logs.appendLog(view, "# " + wait + "（第" + view.runCount + "次）");
         BackgroundTasks.start("mcp", () -> {
-            String text = wait;
+            String text;
             try {
                 text = query(bat, view);
             } catch (Exception e) {

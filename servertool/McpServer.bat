@@ -110,11 +110,18 @@ echo Running, PID %MCP_PID%: http://127.0.0.1:%MCP_PORT%/mcp
 exit /b 0
 
 :java
-set "MCP_JAVA=javaw.exe"
-where javaw.exe >nul 2>&1
-if errorlevel 1 if defined JAVA_HOME if exist "%JAVA_HOME%\bin\javaw.exe" set "MCP_JAVA=%JAVA_HOME%\bin\javaw.exe"
-where "%MCP_JAVA%" >nul 2>&1
-if errorlevel 1 (echo Java 8 javaw.exe not found.& exit /b 1)
+rem Run 项不走 PATH，必须写 javaw 绝对路径
+set "MCP_JAVA="
+if defined JAVA_HOME if exist "%JAVA_HOME%\bin\javaw.exe" set "MCP_JAVA=%JAVA_HOME%\bin\javaw.exe"
+if defined MCP_JAVA goto java_ok
+for /f "delims=" %%J in ('where javaw.exe 2^>nul') do (
+    set "MCP_JAVA=%%~fJ"
+    goto java_ok
+)
+echo Java 8 javaw.exe not found.
+exit /b 1
+:java_ok
+if not exist "%MCP_JAVA%" (echo Java 8 javaw.exe not found.& exit /b 1)
 exit /b 0
 
 :pid

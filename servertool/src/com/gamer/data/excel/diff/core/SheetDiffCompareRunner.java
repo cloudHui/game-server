@@ -184,16 +184,25 @@ public final class SheetDiffCompareRunner {
     }
 
     private static List<String> compareGdSafe(BaseCheck baseCheck, String sheetName, ProgressLog progressLog) {
+        File srcGd = GdPathUtil.archiveGdFile(baseCheck.GD_PATH, sheetName);
+        File currGd = GdPathUtil.currGdFile(baseCheck.CURR_DIR, sheetName);
         try {
-            File srcGd = GdPathUtil.archiveGdFile(baseCheck.GD_PATH, sheetName);
-            File currGd = GdPathUtil.currGdFile(baseCheck.CURR_DIR, sheetName);
             if (!currGd.exists()) {
                 return Collections.emptyList();
             }
             File srcFile = srcGd.exists() ? srcGd : null;
             return SheetDiffComparator.compareGdFiles(srcFile, currGd);
         } catch (Exception ex) {
-            progressLog.log("  GD：失败 " + ex.getMessage(), true);
+            progressLog.log("  GD：页签 [" + sheetName + "] 对比失败 " + ex.getMessage(), true);
+            if (srcGd.exists() && currGd.exists()) {
+                try {
+                    for (String line : SheetDiffComparator.compareGdHeaders(srcGd, currGd)) {
+                        progressLog.log("    " + line, true);
+                    }
+                } catch (Exception headerError) {
+                    progressLog.log("    无法列出列差异 " + headerError.getMessage(), true);
+                }
+            }
             return null;
         }
     }

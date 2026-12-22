@@ -1,5 +1,6 @@
 package com.gamer.data.excel.modelgen.generator;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -99,12 +100,10 @@ public class Generator {
             return;
         }
         if (MESSAGE.equals(javaName)) {
+            ctx.logMessage("Message 不生成模型类，枚举用「数据枚举名」");
             return;
         }
         processGenJavaCodeFromCache(ctx.getServerPath(), javaName, file, allPendingManagers);
-        if (GAME_CONFIG.equals(javaName)) {
-            processGameConfigEnumsFromFile(file, javaName);
-        }
     }
 
     /**
@@ -135,44 +134,33 @@ public class Generator {
     }
 
     /**
-     * GameConfig 枚举生成：生成时再读 Excel 数据行（列定义仍用缓存）。
+     * 读取枚举行。第 6 行起，前三列是编号、英文名、注释。
      *
-     * @param file
-     *            已勾选 Sheet 子集
-     * @param javaName
-     *            Java 包名前缀
-     */
-    private static void processGameConfigEnumsFromFile(FileWithSheets file, String javaName) {
-        try (Workbook workbook = openWorkbookFromXmlPath(file.excelName)) {
-            for (Map.Entry<String, List<Title>> entry : file.sheets.entrySet()) {
-                String sheetName = entry.getKey();
-                List<Title> sheetLines = entry.getValue();
-                if (sheetLines == null || sheetLines.isEmpty()) {
-                    continue;
-                }
-                Sheet sheet = workbook.getSheet(sheetName);
-                if (sheet != null) {
-                    processSheetForConst(sheet, ctx.getServerPath(), javaName);
-                }
-            }
-        } catch (Exception e) {
-            ctx.logMessage("GameConfig 枚举生成失败: " + e);
-            System.out.println("GameConfig 枚举生成失败: " + e);
-        }
-    }
-
-    /**
-     * 从配置目录打开 Excel（仅 GameConfig 枚举生成使用）。
-     *
-     * @param excelName
-     *            Excel 文件名
-     * @return 工作簿
+     * @param excel
+     *            配置表文件
+     * @return 枚举行，没有数据时为空列表
      * @throws IOException
      *             打开失败
      */
-    private static Workbook openWorkbookFromXmlPath(String excelName) throws IOException {
-        InputStream inputStream = Files.newInputStream(Paths.get(ctx.getXmlPath() + "\\" + excelName));
-        if (excelName.endsWith(XLSX_EXTENSION)) {
+    public static List<ConstType> readConstRows(File excel) throws IOException {
+        String fileName = excel.getName();
+        try (InputStream inputStream = Files.newInputStream(excel.toPath());
+            Workbook workbook = openWorkbook(fileName, inputStream)) {
+            String base = fileName;
+            int dot = base.lastIndexOf('.');
+            if (dot > 0) {
+                base = base.substring(0, dot);
+            }
+            Sheet sheet = workbook.getSheet(base);
+            if (sheet == null && workbook.getNumberOfSheets() > 0) {
+                sheet = workbook.getSheetAt(0);
+            }
+            return sheet == null ? new ArrayList<ConstType>() : getConstValue(sheet);
+        }
+    }
+
+    private static Workbook openWorkbook(String fileName, InputStream inputStream) throws IOException {
+        if (fileName.endsWith(XLSX_EXTENSION)) {
             return new XSSFWorkbook(inputStream);
         }
         return new HSSFWorkbook(inputStream);
@@ -1016,7 +1004,8 @@ public class Generator {
     private static List<ConstType> getConstValue(Sheet sheet) {
         List<ConstType> titleList = new ArrayList<>();
 
-        for (int rowIndex = 5; rowIndex < sheet.getPhysicalNumberOfRows(); rowIndex++) {
+        int lastRow = sheet.getLastRowNum();
+        for (int rowIndex = 5; rowIndex <= lastRow; rowIndex++) {
             Row row = sheet.getRow(rowIndex);
             if (row != null) {
                 String name = getCellValue(row.getCell(1));
@@ -1040,41 +1029,10 @@ public class Generator {
                     }
                 }
 
-                titleList.add(new ConstType(id, des, name.toUpperCase()));
+                titleList.add(new ConstType(id, des, JavaNames.enumName(name)));
             }
         }
         return titleList;
-    }
-
-    /**
-     * 处理Sheet生成枚举类
-     * <p>
-     * 该方法处理Sheet生成枚举类。
-     * <p>
-     * 处理流程： 1. 获取常量值 2. 获取Java名称 3. 获取包路径 4. 生成枚举类代码 5. 写入文件
-     */
-    public static void processSheetForConst(Sheet sheet, String serverPath, String javaName) {
-        List<ConstType> titleList = getConstValue(sheet);
-
-        String finalJavaName = getJavaNameConst(sheet.getSheetName(), javaName);
-        String packages;
-        String basePath = serverPath + "/common/src/";
-
-        // if (javaName.equals(MESSAGE)) {
-        // finalJavaName = "ActionResult";
-        // packages = "com/gow/common/net/action";
-        // } else {
-        packages = "com/gow/common/config/constant";
-        // }
-
-        try {
-            doWrite(finalJavaName, basePath + packages, generateEnumCode(finalJavaName, titleList, packages));
-            System.out.println(finalJavaName + ".java 文件已生成。");
-            ctx.logMessage(finalJavaName + ".java 文件已生成。");
-        } catch (Exception e) {
-            System.out.println("处理Sheet生成配置模型类失败: " + javaName + " error: " + e);
-            ctx.logMessage("处理Sheet生成配置模型类失败: " + javaName + " error: " + e);
-        }
     }
 
     // ================ 文件操作 ================
@@ -1315,26 +1273,6 @@ public class Generator {
             return JavaNames.upperFirst(sheetName);
         }
         return javaName + "Config";
-    }
-
-    /**
-     * 获取枚举类名
-     * <p>
-     * 该方法获取枚举类名。
-     * <p>
-     * 处理流程： 1. 获取枚举类名 2. 返回获取后的字符串
-     * 
-     * @param sheetName
-     *            表名
-     * @param javaName
-     *            类名
-     * @return 枚举类名
-     */
-    private static String getJavaNameConst(String sheetName, String javaName) {
-        if (!sheetName.toLowerCase().contains("sheet")) {
-            return JavaNames.camelCase(sheetName, true) + "Enum";
-        }
-        return javaName + "Enum";
     }
 
     /**

@@ -26,6 +26,10 @@ final class CmdTask {
     int exitCode = -1;
     /** 异常信息。 */
     String errorMessage = "";
+    /** svn update 出现冲突概要或冲突选择提示。 */
+    volatile boolean svnConflict;
+    /** 已因冲突选择提示要求结束进程；此时不再跑变更摘要，避免工作副本锁挡住后续任务。 */
+    volatile boolean svnPromptStop;
     /** 关联日志视图。 */
     TaskLogView logView;
 

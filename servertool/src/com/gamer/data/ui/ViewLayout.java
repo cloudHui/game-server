@@ -134,7 +134,7 @@ final class ViewLayout {
     }
 
     /**
-     * 顶对齐等宽卡片行，不按最高卡片把其它卡片纵向拉高。
+     * 顶对齐卡片行：横向按权重分宽，纵向只包内容，矮卡不跟最高卡拉成一样高。
      *
      * @param cards
      *            卡片
@@ -143,18 +143,68 @@ final class ViewLayout {
     static JPanel topCards(JComponent... cards) {
         JPanel row = new JPanel(new GridBagLayout());
         row.setOpaque(false);
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.anchor = GridBagConstraints.NORTH;
-        gbc.weightx = 1;
-        gbc.weighty = 0;
-        gbc.gridy = 0;
+        double[] weights = cardWeights(cards.length);
         for (int i = 0; i < cards.length; i++) {
+            GridBagConstraints gbc = new GridBagConstraints();
             gbc.gridx = i;
+            gbc.gridy = 0;
+            gbc.weightx = weights[i];
+            gbc.weighty = 0;
+            gbc.fill = GridBagConstraints.HORIZONTAL;
+            gbc.anchor = GridBagConstraints.NORTH;
             gbc.insets = new Insets(0, i == 0 ? 0 : 6, 0, 0);
-            row.add(cards[i], gbc);
+            row.add(hugHeight(cards[i]), gbc);
         }
         return row;
+    }
+
+    /**
+     * 三卡时下载日志、客户端更宽，避免源勾选和序号框被挤出可视区；端口保持原份额。
+     *
+     * @param n
+     *            卡片数
+     * @return 横向权重
+     */
+    private static double[] cardWeights(int n) {
+        if (n == 3) {
+            return new double[] {2.6, 1.45, 0.75};
+        }
+        double[] weights = new double[n];
+        for (int i = 0; i < n; i++) {
+            weights[i] = 1;
+        }
+        return weights;
+    }
+
+    /**
+     * 格子可以跟最高卡一样高，卡片边框只包自己的行。
+     *
+     * @param card
+     *            卡片
+     * @return 高度随内容的包装
+     */
+    static JComponent hugHeight(final JComponent card) {
+        JPanel wrap = new JPanel(new BorderLayout()) {
+            @Override
+            public Dimension getPreferredSize() {
+                return card.getPreferredSize();
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                Dimension pref = card.getPreferredSize();
+                return new Dimension(0, pref.height);
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                Dimension pref = card.getPreferredSize();
+                return new Dimension(Integer.MAX_VALUE, pref.height);
+            }
+        };
+        wrap.setOpaque(false);
+        wrap.add(card, BorderLayout.NORTH);
+        return wrap;
     }
 
     /**
@@ -235,10 +285,25 @@ final class ViewLayout {
      * @return 面板
      */
     static JPanel row(Component... items) {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        return row(6, 2, items);
+    }
+
+    /**
+     * 左对齐，可折行。
+     *
+     * @param hgap
+     *            水平间距
+     * @param vgap
+     *            垂直间距
+     * @param items
+     *            控件
+     * @return 面板
+     */
+    static JPanel row(int hgap, int vgap, Component... items) {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, hgap, vgap));
         panel.setOpaque(false);
-        for (Component item : items) {
-            panel.add(item);
+        for (int i = 0; i < items.length; i++) {
+            panel.add(items[i]);
         }
         return panel;
     }

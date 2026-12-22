@@ -18,6 +18,7 @@ import com.gamer.data.file.client.deploy.DeployModule;
 import com.gamer.data.file.cmd.Logs;
 import com.gamer.data.file.cmd.TaskLogView;
 import com.gamer.data.file.task.TaskFields;
+import com.gamer.data.util.IoUtils;
 
 /**
  * Jenkins 客户端包探测、下载与解压部署。
@@ -40,7 +41,7 @@ final class JenkinsPackage {
     private static final String JENKINS_BASE_URL = "http://10.3.113.211:8080/job/SendFileToRobot";
     /** Jenkins Basic 认证 */
     private static final String AUTH =
-        "Basic " + Base64.getEncoder().encodeToString("admin:admin".getBytes(StandardCharsets.UTF_8));
+        "Basic " + Base64.getEncoder().encodeToString("suowei:suowei".getBytes(StandardCharsets.UTF_8));
     /** 下载进度刷新间隔（字节） */
     private static final long DOWNLOAD_PROGRESS_INTERVAL = 10 * 1024L;
     /** 步骤4 探测状态栏刷新最小间隔（毫秒） */
@@ -396,7 +397,7 @@ final class JenkinsPackage {
             }
 
             long fileSize = conn.getContentLengthLong();
-            Log.append(logView, "文件大小：" + formatFileSize(fileSize));
+            Log.append(logView, "文件大小：" + IoUtils.formatFileSize(fileSize));
 
             File downloadDir = new File(DeployModule.DOWNLOAD_DIR);
             if (!downloadDir.exists()) {
@@ -417,12 +418,12 @@ final class JenkinsPackage {
                 if (totalRead - lastReportAt >= DOWNLOAD_PROGRESS_INTERVAL) {
                     lastReportAt = totalRead;
                     Logs.setLogPhaseDetail(logView,
-                        "下载中 " + formatFileSize(totalRead) + "/" + formatFileSize(fileSize));
+                        "下载中 " + IoUtils.formatFileSize(totalRead) + "/" + IoUtils.formatFileSize(fileSize));
                 }
             }
             Logs.setLogPhaseDetail(logView,
-                "下载中 " + formatFileSize(totalRead) + "/" + formatFileSize(fileSize));
-            Log.append(logView, "[步骤7] 下载完成，大小：" + formatFileSize(outputFile.length()));
+                "下载中 " + IoUtils.formatFileSize(totalRead) + "/" + IoUtils.formatFileSize(fileSize));
+            Log.append(logView, "[步骤7] 下载完成，大小：" + IoUtils.formatFileSize(outputFile.length()));
             return outputFile;
         } catch (IOException e) {
             Log.append(logView, "[错误] 下载失败：" + e.getMessage());
@@ -520,17 +521,4 @@ final class JenkinsPackage {
         Logs.setLogPhaseDetail(logView, "失败 - " + e.getMessage());
     }
 
-    /** 人类可读文件大小（B / KB / MB / GB）。 */
-    private static String formatFileSize(long bytes) {
-        if (bytes < 1024) {
-            return bytes + " B";
-        }
-        if (bytes < 1024 * 1024) {
-            return String.format(Locale.ROOT, "%.2f KB", bytes / 1024.0);
-        }
-        if (bytes < 1024 * 1024 * 1024) {
-            return String.format(Locale.ROOT, "%.2f MB", bytes / (1024.0 * 1024));
-        }
-        return String.format(Locale.ROOT, "%.2f GB", bytes / (1024.0 * 1024 * 1024));
-    }
 }

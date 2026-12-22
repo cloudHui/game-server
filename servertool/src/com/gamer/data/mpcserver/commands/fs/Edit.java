@@ -9,9 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.commands.CommandHandler;
@@ -22,7 +23,7 @@ import com.gamer.data.mpcserver.core.McpUtils;
 import com.gamer.data.mpcserver.core.Process;
 
 /**
- * 行级编辑（以 JSON 编辑描述为主，失败时退化为“整文件替换”）。
+ * 严格行级编辑：所有操作校验通过后才写入，非法参数绝不退化为整文件替换。
  *
  * <p>
  * 推荐 edits 格式：
@@ -35,19 +36,23 @@ import com.gamer.data.mpcserver.core.Process;
  * ]
  * </pre>
  */
-@Process(value = "edit_file", description = "编辑文本文件。", readOnly = false, required = {"path", "edits"},
+@Process(value = "edit_file", description = "严格行级编辑。edits 为 JSON 数组，每项包含 startLine、可选 endLine、文本 content；行号从1开始。非法参数不写文件，整文件覆盖请显式使用 write_file。", readOnly = false, required = {"path", "edits"},
     optional = {"dryRun"})
 public class Edit implements CommandHandler {
     @Override
     public CommandResult handle(CommandContext ctx, JsonNode params) throws Exception {
         String path = McpUtils.text(params, "path");
         String edits = McpUtils.text(params, "edits");
-        if (edits == null) {
-            edits = "";
+        if (edits == null || edits.trim().isEmpty()) {
+            throw new IllegalArgumentException("edits 必须是非空 JSON 编辑数组");
         }
 
         String dryRunStr = McpUtils.text(params, "dryRun");
-        boolean dryRun = dryRunStr != null && ("true".equalsIgnoreCase(dryRunStr) || "1".equals(dryRunStr.trim()));
+        if (dryRunStr != null && !"true".equalsIgnoreCase(dryRunStr) && !"false".equalsIgnoreCase(dryRunStr)
+            && !"1".equals(dryRunStr) && !"0".equals(dryRunStr)) {
+            throw new IllegalArgumentException("dryRun 仅支持 true、false、1、0");
+        }
+        boolean dryRun = "true".equalsIgnoreCase(dryRunStr) || "1".equals(dryRunStr);
 
         FileSandbox sbx = ctx.fileSandbox();
         if (sbx == null) {
@@ -57,26 +62,10 @@ public class Edit implements CommandHandler {
         File f = sbx.requireAllowedPath(path);
         List<String> lines = readAllLinesIfExists(f);
 
-        String trimmed = edits.trim();
-        boolean isJson = trimmed.startsWith("[") || trimmed.startsWith("{");
-        boolean applied = false;
-
-        if (isJson) {
-            try {
-                JsonNode root = ctx.mapper().readTree(edits);
-                List<EditOp> ops = parseEditOps(root);
-                if (!ops.isEmpty()) {
-                    applyOps(lines, ops);
-                    applied = true;
-                }
-            } catch (Exception ignored) {
-                // JSON 格式不满足时不直接报错，统一退化整文件替换。
-            }
-        }
-
-        if (!applied) {
-            lines = splitLines(edits);
-        }
+        // 严格解析并校验整个批次；任一步失败均在打开写入流之前退出。
+        JsonNode root = ctx.mapper().reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(edits);
+        List<EditOp> ops = parseEditOps(root);
+        applyOps(lines, ops);
 
         if (dryRun) {
             String dry = "dryRun=true；编辑完成但未写入文件。target=" + f.getPath() + ", newLineCount=" + lines.size();
@@ -109,7 +98,7 @@ public class Edit implements CommandHandler {
     private List<String> readAllLinesIfExists(File f) throws Exception {
         List<String> out = new ArrayList<>();
         if (f == null || !f.exists()) {
-            return out;
+            throw new IllegalArgumentException("edit_file 仅编辑已有文件；新建请使用 write_file");
         }
         if (!f.isFile()) {
             throw new IllegalArgumentException("目标不是文件: " + f.getPath());
@@ -135,88 +124,74 @@ public class Edit implements CommandHandler {
         return new ArrayList<>(Arrays.asList(arr));
     }
 
+    /**
+     * 校验每个编辑项，拒绝未知字段、非整数行号和缺失文本，避免误用其他编辑工具格式。
+     */
     private List<EditOp> parseEditOps(JsonNode root) {
-        if (root == null) {
-            return Collections.emptyList();
-        }
-        if (!root.isArray()) {
-            return Collections.emptyList();
+        if (root == null || !root.isArray() || root.size() == 0) {
+            throw new IllegalArgumentException("edits 必须是非空数组，格式：[{startLine:1,endLine:1,content:文本}]");
         }
         List<EditOp> out = new ArrayList<>();
         for (int i = 0; i < root.size(); i++) {
             JsonNode it = root.get(i);
-            if (it == null || it.isNull() || !it.isObject()) {
-                continue;
+            if (it == null || !it.isObject()) {
+                throw new IllegalArgumentException("编辑项必须是对象，索引：" + i);
             }
-            Integer startLine = McpUtils.intVal(it, "startLine");
-            if (startLine == null) {
-                continue;
+            Iterator<String> fields = it.fieldNames();
+            while (fields.hasNext()) {
+                String field = fields.next();
+                if (!"startLine".equals(field) && !"endLine".equals(field)
+                    && !"content".equals(field) && !"newContent".equals(field)) {
+                    throw new IllegalArgumentException("不支持的编辑字段：" + field);
+                }
             }
             EditOp op = new EditOp();
-            op.startLine = startLine;
-            op.endLine = null;
-
-            Integer endLine = McpUtils.intVal(it, "endLine");
-            if (endLine != null) {
-                op.endLine = endLine;
+            op.startLine = requireLine(it.get("startLine"), "startLine");
+            op.endLine = it.has("endLine") ? requireLine(it.get("endLine"), "endLine") : op.startLine;
+            if (it.has("content") && it.has("newContent")) {
+                throw new IllegalArgumentException("content 与 newContent 不能同时提供");
             }
-
-            String content = McpUtils.text(it, "content");
-            if (content == null) {
-                content = McpUtils.text(it, "newContent");
+            JsonNode content = it.has("content") ? it.get("content") : it.get("newContent");
+            if (content == null || !content.isTextual()) {
+                throw new IllegalArgumentException("必须显式提供字符串 content；空字符串需明确填写");
             }
-            if (content == null) {
-                content = "";
-            }
-            op.contentLines = splitLines(content);
+            op.contentLines = splitLines(content.textValue());
             out.add(op);
         }
         return out;
     }
 
-    private void applyOps(List<String> lines, List<EditOp> ops) {
-        if (lines == null || ops == null || ops.isEmpty()) {
-            return;
+    /** 行号必须是正整数，禁止字符串、浮点数及溢出值自动转换。 */
+    private int requireLine(JsonNode value, String field) {
+        if (value == null || !value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() < 1) {
+            throw new IllegalArgumentException(field + " 必须是从1开始的整数");
         }
-        ops.sort((o1, o2) -> {
-            // 从后往前，避免行号移动影响
-            return o2.startLine - o1.startLine;
-        });
+        return value.intValue();
+    }
 
+    /** 先按原文件校验全部范围，再倒序编辑；拒绝越界、反向及重叠操作。 */
+    private void applyOps(List<String> lines, List<EditOp> ops) {
+        ops.sort((o1, o2) -> Integer.compare(o2.startLine, o1.startLine));
+        int previousStart = Integer.MAX_VALUE;
         for (EditOp op : ops) {
-            if (op == null) {
-                continue;
+            // 允许 start=end=原行数+1 在文件末尾追加，其余范围必须位于原文件中。
+            boolean append = op.startLine == lines.size() + 1 && op.endLine == op.startLine;
+            if (op.endLine < op.startLine || (!append && op.endLine > lines.size())) {
+                throw new IllegalArgumentException("编辑范围无效：" + op.startLine + "-" + op.endLine
+                    + "，文件行数：" + lines.size());
             }
+            if (op.endLine >= previousStart) {
+                throw new IllegalArgumentException("编辑范围重叠：" + op.startLine + "-" + op.endLine);
+            }
+            previousStart = op.startLine;
+        }
+        for (EditOp op : ops) {
             int startIdx = op.startLine - 1;
-            if (startIdx < 0) {
-                startIdx = 0;
+            int endExclusive = Math.min(op.endLine, lines.size());
+            if (startIdx < endExclusive) {
+                lines.subList(startIdx, endExclusive).clear();
             }
-            if (startIdx > lines.size()) {
-                startIdx = lines.size();
-            }
-
-            int endIdx;
-            if (op.endLine == null) {
-                endIdx = startIdx;
-            } else {
-                endIdx = op.endLine - 1;
-                if (endIdx < startIdx) {
-                    endIdx = startIdx;
-                }
-            }
-            if (endIdx >= lines.size()) {
-                endIdx = lines.size() - 1;
-            }
-
-            // 删除 [startIdx, endIdx]
-            if (!lines.isEmpty() && startIdx <= endIdx) {
-                lines.subList(startIdx, endIdx + 1).clear();
-            }
-
-            // 插入新内容
-            if (op.contentLines != null && !op.contentLines.isEmpty()) {
-                lines.addAll(startIdx, op.contentLines);
-            }
+            lines.addAll(startIdx, op.contentLines);
         }
     }
 

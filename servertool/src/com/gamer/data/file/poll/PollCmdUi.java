@@ -1,38 +1,36 @@
 package com.gamer.data.file.poll;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-/**
- * 任务 UI 更新（统一切 EDT）。
- */
-final class PollCmdUi {
+import com.gamer.data.file.cmd.Logs;
 
-    private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm:ss");
+/** 轮询输出接入公共日志，后台完成不切换页签。 */
+final class PollCmdUi {
+    /** 日志时间格式，线程安全。 */
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private PollCmdUi() {}
 
     static void append(PollCmdTask task, String line) {
-        String text = TIME.format(new Date()) + " " + line + "\n";
-        SwingUtilities.invokeLater(() -> {
-            task.logArea.append(text);
-            task.logArea.setCaretPosition(task.logArea.getDocument().getLength());
-        });
+        Logs.appendLog(task.logView, LocalTime.now().format(TIME) + " " + line);
     }
 
     static void setStatus(PollCmdTask task, String status) {
-        SwingUtilities.invokeLater(() -> task.statusLabel.setText(status));
+        Logs.setLogPhaseDetail(task.logView, status);
     }
 
-    /** 命中关键字后弹窗通知。 */
+    /** 命中后通知；用户已停止时不再弹出迟到的提示。 */
     static void notifyHit(PollCmdTask task) {
-        SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
-            task.logArea.getTopLevelAncestor(),
-            "任务 #" + task.id + " 命中关键字：\n" + task.keyword + "\n命令：" + task.command,
-            "定时命令完成",
-            JOptionPane.INFORMATION_MESSAGE));
+        SwingUtilities.invokeLater(() -> {
+            if (!task.cancelled.get()) {
+                JOptionPane.showMessageDialog(null,
+                    "轮询命中关键字：" + task.keyword + "\n命令：" + task.command,
+                    "轮询完成", JOptionPane.INFORMATION_MESSAGE);
+            }
+        });
     }
 }

@@ -71,4 +71,13 @@ final class ViewLogUi {
             throw new IllegalStateException("EDT 执行失败", e);
         }
     }
+
+    /** @param runnable 界面更新动作 */
+    static void edt(Runnable runnable) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            runnable.run();
+        } else {
+            SwingUtilities.invokeLater(runnable);
+        }
+    }
 }

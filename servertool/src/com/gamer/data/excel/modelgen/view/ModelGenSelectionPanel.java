@@ -8,7 +8,9 @@ import com.gamer.data.excel.modelgen.view.tree.TreeCheckRenderer;
 import com.gamer.data.excel.modelgen.view.bind.BindPanel;
 
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -21,9 +23,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import javax.swing.ButtonGroup;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JToggleButton;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -31,6 +36,7 @@ import javax.swing.JPopupMenu;
 import javax.swing.JSplitPane;
 import javax.swing.JTree;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingWorker;
 import javax.swing.Timer;
 import javax.swing.event.TreeExpansionEvent;
@@ -47,6 +53,9 @@ import com.gamer.data.excel.modelgen.ModelGen;
 import com.gamer.data.excel.modelgen.ModelGenContext;
 import com.gamer.data.excel.modelgen.binding.ModelGenBindingLoader;
 import com.gamer.data.excel.modelgen.binding.ModelGenLimitTypeWriter;
+import com.gamer.data.excel.modelgen.domain.ConstType;
+import com.gamer.data.excel.modelgen.generator.EnumAppender;
+import com.gamer.data.excel.modelgen.generator.EnumTarget;
 import com.gamer.data.excel.modelgen.loader.ConfigModelReader;
 import com.gamer.data.excel.modelgen.loader.ExcelLoader;
 import com.gamer.data.excel.shared.FileWithSheets;
@@ -103,6 +112,21 @@ public class ModelGenSelectionPanel extends JPanel {
 
     /** limit 写入用的完整 Excel 映射 */
     private Map<String, FileWithSheets> pendingLimitFullExcelByName;
+
+    /** 0 未选，1 类属性，2 数据枚举名 */
+    private int pickMode;
+
+    private JPanel modeBar;
+    private JPanel stage;
+    private JPanel controlPanel;
+    private ButtonGroup modeGroup;
+    private JToggleButton fieldBtn;
+    private JToggleButton enumModeBtn;
+    private JButton selectNoneBtn;
+    private JButton generateBtn;
+    private JButton generateAllBtn;
+    private JButton enumGenBtn;
+    private EnumRowList enumRows;
 
     /**
      * @param baseCheck
@@ -212,9 +236,37 @@ public class ModelGenSelectionPanel extends JPanel {
             @Override
             public void treeCollapsed(TreeExpansionEvent event) {}
         });
-        JSplitPane inner = ViewUi.splitH(ViewUi.scroll(excelFileList), ViewUi.scroll(sheetTree), 0.35);
+        stage = new JPanel(new CardLayout());
+        stage.setOpaque(false);
+        stage.add(ViewUi.scroll(sheetTree), "tree");
+        JLabel hint = ViewUi.label("选择类属性或数据枚举名");
+        hint.setHorizontalAlignment(SwingConstants.CENTER);
+        stage.add(hint, "hint");
+        enumRows = new EnumRowList(log);
+        stage.add(enumRows, "rows");
+        JPanel right = new JPanel(new BorderLayout(0, 4));
+        right.setOpaque(false);
+        right.add(buildModeBar(), BorderLayout.NORTH);
+        right.add(stage, BorderLayout.CENTER);
+        JSplitPane inner = ViewUi.splitH(ViewUi.scroll(excelFileList), right, 0.35);
         inner.setPreferredSize(new Dimension(400, 320));
         return inner;
+    }
+
+    /** GameConfig、Message 才显示。未选时中间不出现列或行。 */
+    private JPanel buildModeBar() {
+        fieldBtn = new JToggleButton("类属性");
+        enumModeBtn = new JToggleButton("数据枚举名");
+        fieldBtn.setFont(ViewUi.FONT);
+        enumModeBtn.setFont(ViewUi.FONT);
+        modeGroup = new ButtonGroup();
+        modeGroup.add(fieldBtn);
+        modeGroup.add(enumModeBtn);
+        fieldBtn.addActionListener(event -> applyPickMode(1));
+        enumModeBtn.addActionListener(event -> applyPickMode(2));
+        modeBar = ViewUi.grid(1, 2, fieldBtn, enumModeBtn);
+        modeBar.setVisible(false);
+        return modeBar;
     }
 
     /**
@@ -223,13 +275,23 @@ public class ModelGenSelectionPanel extends JPanel {
      * @return 按钮面板
      */
     private JPanel buildControlPanel() {
-        JButton selectNoneBtn = ViewUi.click("取消全选", () -> {
+        selectNoneBtn = ViewUi.click("取消全选", () -> {
+            if (pickMode == 2) {
+                enumRows.clearChecks();
+                return;
+            }
             deselectAllInCurrentSheetTree();
             refreshBindPanelForCurrentTree();
         });
-        JButton generateBtn = ViewUi.danger(ViewUi.click("生成模型代码", () -> onGenerateClicked(false)));
-        JButton generateAllBtn = ViewUi.primary(ViewUi.click("生成代码和配置", () -> onGenerateClicked(true)));
-        return ViewUi.grid(1, 3, selectNoneBtn, generateBtn, generateAllBtn);
+        generateBtn = ViewUi.danger(ViewUi.click("生成模型代码", () -> onGenerateClicked(false)));
+        generateAllBtn = ViewUi.primary(ViewUi.click("生成代码和配置", () -> onGenerateClicked(true)));
+        enumGenBtn = ViewUi.click("生成 GameEnum", this::insertEnumRows);
+        controlPanel = new JPanel(new GridLayout(1, 3, 6, 6));
+        controlPanel.setOpaque(false);
+        controlPanel.add(selectNoneBtn);
+        controlPanel.add(generateBtn);
+        controlPanel.add(generateAllBtn);
+        return controlPanel;
     }
 
     /**
@@ -270,7 +332,62 @@ public class ModelGenSelectionPanel extends JPanel {
         }
         shownExcelName = fileName;
         showSheetTreeForFile(fileName);
+        showExcelMode();
         refreshBindPanelForCurrentTree();
+    }
+
+    /** 切表后重置选项。只有 GameConfig、Message 出现枚举按钮。 */
+    private void showExcelMode() {
+        pickMode = 0;
+        modeGroup.clearSelection();
+        syncEnumChrome();
+    }
+
+    private void applyPickMode(int mode) {
+        pickMode = mode;
+        if (mode == 2) {
+            enumRows.open(new File(baseCheck.XML_PATH, shownExcelName));
+        } else if (mode == 1) {
+            refreshBindPanelForCurrentTree();
+        }
+        syncEnumChrome();
+    }
+
+    private void syncEnumChrome() {
+        EnumTarget target = EnumTarget.of(shownExcelName);
+        modeBar.setVisible(target != null);
+        String card = target == null || pickMode == 1 ? "tree" : pickMode == 2 ? "rows" : "hint";
+        ((CardLayout) stage.getLayout()).show(stage, card);
+        controlPanel.removeAll();
+        controlPanel.setLayout(new GridLayout(1, target == null ? 3 : 4, 6, 6));
+        controlPanel.add(selectNoneBtn);
+        controlPanel.add(generateBtn);
+        controlPanel.add(generateAllBtn);
+        if (target != null) {
+            enumGenBtn.setText(target.button);
+            controlPanel.add(enumGenBtn);
+        }
+        boolean modelOn = target == null || pickMode == 1;
+        generateBtn.setEnabled(modelOn);
+        generateAllBtn.setEnabled(modelOn);
+        enumGenBtn.setEnabled(pickMode == 2);
+        controlPanel.revalidate();
+        controlPanel.repaint();
+    }
+
+    private void insertEnumRows() {
+        EnumTarget target = EnumTarget.of(shownExcelName);
+        List<ConstType> picked = enumRows.checked();
+        if (target == null || picked.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "先勾选要插入的行", "提示", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            EnumAppender.insert(baseCheck.SERVER_PATH, target, picked, buildModelGenContext());
+        } catch (Exception ex) {
+            log.logMessage("插入枚举失败: " + ex.getMessage());
+            JOptionPane.showMessageDialog(this, "插入枚举失败: " + ex.getMessage(), "提示", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     /**
@@ -741,6 +858,10 @@ public class ModelGenSelectionPanel extends JPanel {
      * 点击生成：仅处理当前 Sheet 树（左侧高亮 Excel）。
      */
     private void onGenerateClicked(boolean withManagerConfig) {
+        if (EnumTarget.of(shownExcelName) != null && pickMode != 1) {
+            JOptionPane.showMessageDialog(this, "先选择类属性", "提示", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         DefaultMutableTreeNode fileRoot = resolveCurrentFileRoot();
         if (fileRoot == null) {
             JOptionPane.showMessageDialog(this, "请先在左侧选择 Excel 文件", "提示", JOptionPane.WARNING_MESSAGE);

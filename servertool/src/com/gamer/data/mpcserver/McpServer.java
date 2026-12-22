@@ -14,7 +14,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.gamer.data.mpcserver.commands.CommandHandler;
-import com.gamer.data.mpcserver.commands.db.PlayerQuery;
 import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.core.CommandDispatcher;
 import com.gamer.data.mpcserver.core.CommandResult;
@@ -118,8 +117,7 @@ public final class McpServer {
             return handle(request);
         }
         boolean excel = tool.startsWith("excel_");
-        int timeoutSeconds = "player_db_query".equals(tool) ? (int)(PlayerQuery.TIMEOUT_MS / 1000)
-            : excel ? excelTimeoutSeconds : toolTimeoutSeconds;
+        int timeoutSeconds = excel ? excelTimeoutSeconds : toolTimeoutSeconds;
         if (excel && isExcelStuck()) {
             return failure(request, EXCEL_STUCK);
         }

@@ -134,13 +134,25 @@ final class CodeRenderer {
      */
     private static void appendEnumItems(StringBuilder code, List<ConstType> items) {
         for (int i = 0; i < items.size(); i++) {
-            ConstType item = items.get(i);
-            code.append("    /** ").append(item.getName()).append('(').append(item.getId()).append(", \"")
-                .append(item.getDes()).append("\") */\n");
-            code.append("    ").append(item.getName()).append('(').append(item.getId()).append(", \"")
-                .append(item.getDes()).append("\")");
-            code.append(i < items.size() - 1 ? ",\n" : ";\n\n");
+            code.append(enumConstant(items.get(i), i == items.size() - 1));
         }
+        if (!items.isEmpty()) {
+            code.append('\n');
+        }
+    }
+
+    /** 一条枚举常量。last 为 true 时以分号结束。 */
+    static String enumConstant(ConstType item, boolean last) {
+        String args = "(" + item.getId() + ", \"" + escape(item.getDes()) + "\")";
+        return "    /** " + args + " */\n    " + item.getName() + args + (last ? ";\n" : ",\n");
+    }
+
+    private static String escape(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        return text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", " ").replace("\n", " ")
+            .replace("*/", "* /");
     }
 
     /**

@@ -1,15 +1,14 @@
 package com.gamer.data.mpcserver.commands.fs;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.commands.CommandHandler;
+import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.core.CommandResult;
 import com.gamer.data.mpcserver.core.FileSandbox;
 import com.gamer.data.mpcserver.core.McpServiceLog;
@@ -33,9 +32,9 @@ public class Tree implements CommandHandler {
     public CommandResult handle(CommandContext ctx, JsonNode params) throws Exception {
         String path = McpUtils.text(params, "path");
         String excludePatterns = McpUtils.text(params, "excludePatterns");
-        int maxDepth = normalizePositiveInt(McpUtils.intVal(params, "maxDepth"), DEFAULT_MAX_DEPTH, MAX_MAX_DEPTH);
-        int maxNodes = normalizePositiveInt(McpUtils.intVal(params, "maxNodes"), DEFAULT_MAX_NODES, MAX_MAX_NODES);
-        int maxOutputChars = normalizePositiveInt(McpUtils.intVal(params, "maxOutputChars"), DEFAULT_MAX_OUTPUT_CHARS,
+        int maxDepth = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxDepth"), DEFAULT_MAX_DEPTH, MAX_MAX_DEPTH);
+        int maxNodes = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxNodes"), DEFAULT_MAX_NODES, MAX_MAX_NODES);
+        int maxOutputChars = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxOutputChars"), DEFAULT_MAX_OUTPUT_CHARS,
             MAX_OUTPUT_CHARS_UPPER_BOUND);
 
         FileSandbox sbx = ctx.fileSandbox();
@@ -45,16 +44,7 @@ public class Tree implements CommandHandler {
 
         File root = sbx.requireAllowedDirectory(path);
 
-        List<String> patterns = new ArrayList<>();
-        if (excludePatterns != null && !excludePatterns.trim().isEmpty()) {
-            String[] arr = excludePatterns.split(",");
-            for (String s : arr) {
-                String p = s == null ? null : s.trim();
-                if (p != null && !p.isEmpty()) {
-                    patterns.add(p);
-                }
-            }
-        }
+        List<String> patterns = FileSandbox.parseExcludePatterns(excludePatterns);
 
         StringBuilder sb = new StringBuilder();
         boolean rootOk = appendWithLimit(sb, root.getPath(), maxOutputChars);
@@ -65,7 +55,7 @@ public class Tree implements CommandHandler {
             return CommandResult.of(trunc);
         }
         TreeState state = new TreeState(maxDepth, maxNodes);
-        state.visitedDirs.add(safeCanonical(root));
+        state.visitedDirs.add(FileSandbox.safeCanonical(root));
         walk(root, root, 0, patterns, sbx, sb, state, maxOutputChars);
         if (state.reachedAnyLimit()) {
             appendWithLimit(sb, buildTruncatedHint(state), maxOutputChars);
@@ -121,8 +111,8 @@ public class Tree implements CommandHandler {
                 }
             }
 
-            String rel = relativize(root, c);
-            if (matchesAny(rel, patterns)) {
+            String rel = FileSandbox.relativize(root, c);
+            if (FileSandbox.matchesAny(rel, patterns)) {
                 continue;
             }
             for (int d = 0; d < depth + 1; d++) {
@@ -139,7 +129,7 @@ public class Tree implements CommandHandler {
                 return;
             }
             if (c.isDirectory()) {
-                String canon = safeCanonical(c);
+                String canon = FileSandbox.safeCanonical(c);
                 if (state.visitedDirs.contains(canon)) {
                     continue;
                 }
@@ -147,50 +137,6 @@ public class Tree implements CommandHandler {
                 walk(root, c, depth + 1, patterns, sbx, out, state, maxOutputChars);
             }
         }
-    }
-
-    private boolean matchesAny(String rel, List<String> patterns) {
-        if (rel == null) {
-            rel = "";
-        }
-        if (patterns == null || patterns.isEmpty()) {
-            return false;
-        }
-        for (String p : patterns) {
-            if (p == null || p.trim().isEmpty()) {
-                continue;
-            }
-            String pp = p.replace('\\', '/');
-            String rr = rel.replace('\\', '/');
-            if (wildcardMatch(pp, rr)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private String relativize(File root, File child) {
-        String r = root.getAbsolutePath().replace('\\', '/');
-        String c = child.getAbsolutePath().replace('\\', '/');
-        if (c.startsWith(r)) {
-            String s = c.substring(r.length());
-            if (s.startsWith("/")) {
-                s = s.substring(1);
-            }
-            return s;
-        }
-        return c;
-    }
-
-    private int normalizePositiveInt(Integer val, int def, int max) {
-        int v = val == null ? def : val;
-        if (v <= 0) {
-            v = def;
-        }
-        if (v > max) {
-            v = max;
-        }
-        return v;
     }
 
     private boolean appendRawWithLimit(StringBuilder out, int maxChars) {
@@ -210,17 +156,6 @@ public class Tree implements CommandHandler {
         return true;
     }
 
-    private String safeCanonical(File f) {
-        if (f == null) {
-            return "";
-        }
-        try {
-            return f.getCanonicalPath();
-        } catch (Exception e) {
-            return f.getAbsolutePath();
-        }
-    }
-
     private String buildTruncatedHint(TreeState state) {
         StringBuilder sb = new StringBuilder();
         sb.append("... (truncated");
@@ -235,51 +170,6 @@ public class Tree implements CommandHandler {
         }
         sb.append(")");
         return sb.toString();
-    }
-
-    /**
-     * 简单通配符匹配：* 和 ?。
-     */
-    private boolean wildcardMatch(String pattern, String text) {
-        if (pattern == null) {
-            return false;
-        }
-        if (text == null) {
-            text = "";
-        }
-        text = text.replace('\\', '/');
-        pattern = pattern.replace('\\', '/');
-
-        int p = 0;
-        int t = 0;
-        int star = -1;
-        int mark = -1;
-
-        while (t < text.length()) {
-            if (p < pattern.length() && (pattern.charAt(p) == '?' || pattern.charAt(p) == text.charAt(t))) {
-                p++;
-                t++;
-                continue;
-            }
-            if (p < pattern.length() && pattern.charAt(p) == '*') {
-                star = p;
-                p++;
-                mark = t;
-                continue;
-            }
-            if (star != -1) {
-                p = star + 1;
-                mark++;
-                t = mark;
-                continue;
-            }
-            return false;
-        }
-
-        while (p < pattern.length() && pattern.charAt(p) == '*') {
-            p++;
-        }
-        return p == pattern.length();
     }
 
     private static class TreeState {

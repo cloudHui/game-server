@@ -6,6 +6,7 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+import com.gamer.data.file.utils.SysFiles;
 import com.gamer.data.ui.ViewUi;
 
 /**
@@ -40,7 +41,7 @@ public abstract class BaseCheck {
      *            是否更深层次的检查
      */
     public void initConfig(String gdPath, String xmlPath, boolean moreDeep) {
-        CURR_DIR = new File(System.getProperty("user.dir"));
+        CURR_DIR = SysFiles.workDir();
         baseDir = CURR_DIR.getParentFile();
         SERVER_PATH = baseDir.getPath();
         baseDir = baseDir.getParentFile();

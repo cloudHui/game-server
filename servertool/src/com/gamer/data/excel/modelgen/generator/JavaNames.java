@@ -41,6 +41,29 @@ public final class JavaNames {
         return "ID".equals(value) ? value : camelCase(value, true);
     }
 
+    /** 配置英文名转枚举名。AllianceBase、succ_auth_ok 都变成 ALLIANCE_BASE、SUCC_AUTH_OK。 */
+    public static String enumName(String name) {
+        if (name == null || name.isEmpty()) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < name.length(); i++) {
+            char current = name.charAt(i);
+            if (current == '-' || current == ' ') {
+                current = '_';
+            }
+            if (Character.isUpperCase(current) && i > 0 && name.charAt(i - 1) != '_') {
+                char prev = name.charAt(i - 1);
+                char next = i + 1 < name.length() ? name.charAt(i + 1) : 0;
+                if (Character.isLowerCase(prev) || Character.isLowerCase(next)) {
+                    out.append('_');
+                }
+            }
+            out.append(current);
+        }
+        return out.toString().toUpperCase(java.util.Locale.ROOT);
+    }
+
     public static String description(String value) {
         if (value == null || value.trim().isEmpty()) {
             return COMMENT_PREFIX;

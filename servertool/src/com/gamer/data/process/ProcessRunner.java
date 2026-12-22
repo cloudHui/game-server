@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.gamer.data.file.utils.SysFiles;
+
 /** 文本子进程执行 Module。 */
 public final class ProcessRunner {
 
@@ -33,7 +35,11 @@ public final class ProcessRunner {
             throw new IllegalArgumentException("command must not be empty");
         }
         ProcessOptions actual = options == null ? new ProcessOptions() : options;
-        ProcessBuilder builder = new ProcessBuilder(command);
+        if (actual.stopWhen != null && actual.stopWhen.getAsBoolean()) {
+            return -1;
+        }
+        ProcessTree tree = actual.stopWhen == null ? null : new ProcessTree(command);
+        ProcessBuilder builder = new ProcessBuilder(tree == null ? command : tree.command);
         configure(builder, actual);
 
         Process process = builder.start();
@@ -43,9 +49,25 @@ public final class ProcessRunner {
         reader.start();
 
         try {
-            boolean finished = actual.timeoutMillis <= 0
-                ? waitFor(process)
-                : process.waitFor(actual.timeoutMillis, TimeUnit.MILLISECONDS);
+            boolean finished;
+            if (tree == null) {
+                finished = actual.timeoutMillis <= 0 ? waitFor(process)
+                    : process.waitFor(actual.timeoutMillis, TimeUnit.MILLISECONDS);
+            } else {
+                long started = System.nanoTime();
+                while (!process.waitFor(100, TimeUnit.MILLISECONDS)) {
+                    if (actual.stopWhen.getAsBoolean()) {
+                        tree.stop(process);
+                        break;
+                    }
+                    if (actual.timeoutMillis > 0
+                        && TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) >= actual.timeoutMillis) {
+                        tree.stop(process);
+                        throw new IOException("进程执行超时（" + actual.timeoutMillis + "ms）");
+                    }
+                }
+                finished = !process.isAlive();
+            }
             if (!finished) {
                 process.destroyForcibly();
                 join(reader);
@@ -115,6 +137,6 @@ public final class ProcessRunner {
     }
 
     private static File nullDevice() {
-        return new File(System.getProperty("os.name", "").toUpperCase().startsWith("WINDOWS") ? "NUL" : "/dev/null");
+        return new File(SysFiles.windows() ? "NUL" : "/dev/null");
     }
 }

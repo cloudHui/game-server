@@ -1,50 +1,46 @@
 package com.gamer.data.file.poll;
 
 import java.io.File;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 
-import javax.swing.JLabel;
-import javax.swing.JTextArea;
+import com.gamer.data.file.cmd.TaskLogView;
 
-import com.gamer.data.ui.ViewUi;
-
-/**
- * 一条定时命令任务（仅内存，不落盘）。
- */
+/** 一次轮询会话，参数启动时快照，日志复用常驻页签。 */
 final class PollCmdTask {
-
-    private static final AtomicLong SEQ = new AtomicLong(1);
-
-    /** 任务 id */
-    final long id = SEQ.getAndIncrement();
-    /** 工作目录 */
+    /** 工作目录。 */
     final File workDir;
-    /** cmd 命令 */
+    /** CMD 命令。 */
     final String command;
-    /** 重复间隔（秒） */
+    /** 每轮结束后的等待秒数。 */
     final int intervalSec;
-    /** 成功关键字（子串、忽略大小写） */
+    /** 期望关键字。 */
     final String keyword;
-    /** 用户取消标记：只停续期，不杀进程 */
-    final AtomicBoolean cancelled = new AtomicBoolean(false);
+    /** 所属的常驻日志。 */
+    final TaskLogView logView;
+    /** 停止标记，同时用于唤醒间隔等待。 */
+    final AtomicBoolean cancelled = new AtomicBoolean();
 
-    /** 日志区 */
-    final JTextArea logArea = new JTextArea();
-    /** 状态栏 */
-    final JLabel statusLabel = new JLabel("待启动");
-
-    PollCmdTask(File workDir, String command, int intervalSec, String keyword) {
+    PollCmdTask(File workDir, String command, int intervalSec, String keyword, TaskLogView logView) {
         this.workDir = workDir;
         this.command = command;
         this.intervalSec = intervalSec;
         this.keyword = keyword;
-        logArea.setEditable(false);
-        ViewUi.log(logArea);
+        this.logView = logView;
     }
 
-    /** 页签标题 */
-    String tabTitle() {
-        return "#" + id + " " + command;
+    /** 停止后续执行，并立即唤醒间隔等待；当前进程由执行器清理。 */
+    synchronized void cancel() {
+        cancelled.set(true);
+        notifyAll();
+    }
+
+    /** 等待下一轮；使用截止时间避免虚假唤醒提前执行。 */
+    synchronized void awaitNext() throws InterruptedException {
+        long deadline = System.nanoTime() + intervalSec * 1_000_000_000L;
+        long remaining;
+        while (!cancelled.get() && (remaining = deadline - System.nanoTime()) > 0) {
+            TimeUnit.NANOSECONDS.timedWait(this, remaining);
+        }
     }
 }

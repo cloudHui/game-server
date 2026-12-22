@@ -6,14 +6,14 @@ KingdomWarships 本地工具工程：桌面 GUI、Excel→GD、opcode 生成、M
 - 源码：[src/com/gamer/data/](src/com/gamer/data/)
 - 打包：[build.xml](build.xml)
 - 路径 / CMD：[PathConfig.java](src/com/gamer/data/file/config/PathConfig.java)
-- 库连接 / BLOB：[DbConfig.java](src/com/gamer/data/file/config/DbConfig.java)（界面只读）
+- 库连接 / BLOB：[DbConfig.java](src/com/gamer/data/file/config/DbConfig.java)（运行时读 txt）
 - 测服 SSH：[SshConfig.java](src/com/gamer/data/file/config/SshConfig.java)
 - MCP 配置：[.cursor/mcp.json](../.cursor/mcp.json)
 - 项目总览：[AGENTS.md](../AGENTS.md)
 
 本工程是独立工具，**不是 gameserver**，不走热更新，可用 Java 8 lambda / Stream。
 
-路径和账号写死本机（`D:\code\WorkSpace\...`）。换机器改对应 Config 类后重新编译。目录树 / CMD 下拉运行时追加只进内存，重启回常量；数据库连接和 BLOB 规则界面不能改。
+路径、库、SSH、同步、脚本、Redis、节假日和客户端下载参数在桌面 `work\tool\config\` 下，一种配置一个 txt。改文件后在 WindowsTools 点「重载配置」。界面里的修改也写回这些 txt，不再写 Java、不再为改配置打包。
 
 ---
 
@@ -30,6 +30,7 @@ KingdomWarships 本地工具工程：桌面 GUI、Excel→GD、opcode 生成、M
   - [客户端使用GD](#客户端使用gd)
   - [数据库](#数据库)
   - [analysis](#analysis)
+  - [脚本管理](#脚本管理)
 - [客户端 GD 路径](#客户端-gd-路径)
 - [StrategyTool / CodeTool](#strategytool--codetool)
 - [NetOpcode](#netopcode)
@@ -109,6 +110,7 @@ servertool/src/com/gamer/data/
 | [file/client/deploy](src/com/gamer/data/file/client/deploy/DeployModule.java) | 解压并部署 |
 | [file/db](src/com/gamer/data/file/db/BrowseModule.java) | 数据库浏览（懒加载、只读） |
 | [file/analysis](src/com/gamer/data/file/analysis/AuthTokenPanel.java) | Token / 查设备 |
+| [file/script](src/com/gamer/data/file/script/ScriptPanel.java) | 脚本库、正文编辑与导出 |
 | [file/mcp](src/com/gamer/data/file/mcp/LogCleaner.java) | 清理 MCP / 工具日志 |
 | [file/zip](src/com/gamer/data/file/zip/ZipArchiveModule.java) | zip 读写（覆盖客户端 GD） |
 
@@ -116,14 +118,22 @@ servertool/src/com/gamer/data/
 
 ## 配置入口
 
-永久改下面常量，再 `ant p-WindowsTools`。数据库页不能改配置；树 / CMD / 任务页的临时输入不写回代码。
+配置目录固定为 `%USERPROFILE%\Desktop\work\tool\config\`，和 `WindowsTools.jar` 同级，IDE 启动也读这里。账号、路径和脚本只在这些 txt 里，代码不再留一份。文件缺失时启动会提示缺少配置，不会自动生成。
 
-| 类 | 管什么 | 运行时 |
-|---|---|---|
-| [PathConfig](src/com/gamer/data/file/config/PathConfig.java) | 目录树默认路径、CMD 工作目录/命令、Excel / GD / zip / limit | 树和 CMD 下拉可内存追加，重启丢失 |
-| [DbConfig](src/com/gamer/data/file/config/DbConfig.java) | MySQL / proto jar、连接串、BLOB 表.列→PBxxx、每页行数 | 界面只读展示 |
-| [SshConfig](src/com/gamer/data/file/config/SshConfig.java) | 测服 SSH、拉日志目录 | 任务页可改输入框，不写回本类 |
-| [HolidayConfig](src/com/gamer/data/file/config/HolidayConfig.java) | 工作日 10:00 调度的节假日备用 | API 缓存只进进程 |
+窗口底部「重载配置」重新读取这些文件，并刷新目录树、CMD 下拉、数据库连接、脚本列表、测服下拉和同步页。MCP 使用同一份 `PathConfig.txt`、`DbConfig.txt`、`RedisConfig.txt`，改完需重启 MCP。这次读取方式变了，正在跑的 `McpServer.jar` 要重新 `ant p-McpServer` 后才会读 txt。
+
+| 文件 | 管什么 |
+|---|---|
+| PathConfig.txt | 工作区、客户端 zip、目录树、CMD 目录和命令 |
+| DbConfig.txt | 连接、BLOB 规则、每页行数、local/test 别名 |
+| SshConfig.txt | 测服 SSH、拉日志目录 |
+| SyncConfig.txt | 同步页连接、服务、勾选 |
+| ScriptConfig.txt | 脚本中文名、原文件名、正文 |
+| RedisConfig.txt | 本机 Redis |
+| HolidayConfig.txt | 节假日 JSON |
+| ClientConfig.txt | 客户端下载的日期和构建号 |
+
+Excel、GD、limit、各工程目录由 PathConfig.txt 的 `WORKSPACE_DIR` 推出，不单独占一行。数据库 jar 同样跟着工作区走。
 
 ---
 
@@ -150,12 +160,13 @@ java -Dfile.encoding=UTF-8 -jar WindowsTools.jar
 | 客户端使用GD | [ClientGdPanel](src/com/gamer/data/file/client/gd/ClientGdPanel.java) / [ClientGd](src/com/gamer/data/file/client/gd/ClientGd.java) | Excel 目录 → 生成 GD → 覆盖 zip |
 | 数据库 | [BrowseModule](src/com/gamer/data/file/db/BrowseModule.java) | 查库、筛选分页、BLOB/PB（首次打开才加载） |
 | analysis | [AuthTokenPanel](src/com/gamer/data/file/analysis/AuthTokenPanel.java) | Token 分析、查设备 |
+| 脚本管理 | [ScriptPanel](src/com/gamer/data/file/script/ScriptPanel.java) | 新建、查看、改名、保存、导出，不运行脚本 |
 
 ### 根目录
 
 左右卡片：「目录树」|「文件检索」。
 
-- 启动挂 [PathConfig.INITIAL_PATHS](src/com/gamer/data/file/config/PathConfig.java)（来自 `DEFAULT_INITIAL_PATHS` 里**已存在**的目录）
+- 启动挂 [PathConfig.INITIAL_PATHS](src/com/gamer/data/file/config/PathConfig.java)（来自 PathConfig.txt 的 tree 段里已存在的目录）。新挂上的目录写回该文件
 - 树卡片内「打开 GD」：文件选择框；也可把 `.gd` 拖到窗口（与选择框同一套打开逻辑）
 - 单击文件：按扩展名打开（GD → GD 页，文本 → 内置预览，其余系统打开）；双击目录：资源管理器
 - 选中目录后，在本页任意位置输入即可检索名称（[SearchKeyDispatcher](src/com/gamer/data/file/search/SearchKeyDispatcher.java)）；结果整行点开，不高亮格复制
@@ -176,13 +187,19 @@ java -Dfile.encoding=UTF-8 -jar WindowsTools.jar
 | 协议 | 打包协议 / common | 对应工程下 `ant` |
 | 协议 | 一键执行 | 上面协议相关串起来 |
 
-底部可任选工作目录执行命令。下拉默认含 `ant p-WindowsTools`、`ant p-StrategyTool`、`ant p-CodeTool`、各 `p-Mcp*Server` 等，定义在 [PathConfig](src/com/gamer/data/file/config/PathConfig.java) `DEFAULT_CMD_COMMANDS`。工作目录候选见 `DEFAULT_CMD_PATHS`（含本工程，方便自己打自己）。
+底部可任选工作目录执行命令。下拉命令和工作目录在 PathConfig.txt 的 cmd、cmdpath 段。新执行过的命令和目录会追加进文件。
 
-自定义命令有独立日志页。运行时新路径/新命令只进内存，重启回常量。
+自定义命令有独立日志页。新增路径和命令写入 PathConfig.txt。
 
 ### 任务
 
 [TaskPanel](src/com/gamer/data/file/task/TaskPanel.java)：须在 CMD 页创建之后装配（共用日志栏）。
+
+任务页含「常用任务」「下载日志」和「同步到其他服」。配置改动写对应 txt，重载按钮在主窗口底部。
+
+「同步到其他服」使用 [SyncPanel](src/com/gamer/data/file/sync/SyncPanel.java) 与 [SyncFiles](src/com/gamer/data/file/sync/SyncFiles.java)：左源右目标可新增和测试连接，WE_CHINA 为 `118.178.238.163`，密钥只保存本机文件路径。服务和文件首次都不勾选；只展示勾中服务的内容差异，a 绿、m 黄、d 红。主 jar、lib 中每个 jar、GD/texts 中每个文件各一行，网站比较 build 下的 war，不列配置文件。
+
+选择「同步文件」或某项进程操作，再点「检查」生成清单，检查通过后才显示「执行」。文件经本机临时文件用 scp 下载、上传；只删除明确勾选的 d，执行前验证目标内容未改变。game/world/common 重启为先 stop 再 start，停失败不启动；一键停止仅处理勾中的进程服务，各服务独立记录结果。三个网站的发布、启动、停止命令默认留空，目标路径默认待定。login build 缺失按普通目录检查失败记录目录、命令和输出。
 
 | 区 | 做什么 | 入口 |
 |---|---|---|
@@ -192,11 +209,11 @@ java -Dfile.encoding=UTF-8 -jar WindowsTools.jar
 | 定时 工作日 10:00 | 测服下载 / 客户端下载 / 清理日志，默认开，关程序后下次仍默认开 | [Scheduler](src/com/gamer/data/file/client/workday/Scheduler.java) |
 | 轮询 | 填目录、命令、间隔、关键字；命中后通知并停 | [PollCmdPanel](src/com/gamer/data/file/poll/PollCmdPanel.java) |
 
+轮询复用常驻「轮询」日志页签，无关闭按钮。开始时读取表单快照，运行中禁止重复开始；「停止」终止当前命令及子进程，并取消后续轮询，日志保留。切换页签不影响任务，「清空日志」只清当前页内容。命中关键字后结束当前命令并通知，停止或完成后可再次开始。
+
 部署 / 端口只手动，不跟工作日定时。
 
-日志下载新增日期、固定文本条件、game/all、压缩；默认昨天至今，可不填玩家 ID。
-只保留命中行并保持原路径/文件名，下载到当前账户 Desktop/log，不清空历史目录结果。
-本机 SSH 执行打进 WindowsTools.jar 的 [copylog.sh](src/com/gamer/data/file/copylog.sh)（未打包时用 src 同路径），不必再上传到测服。压缩包解到 `Desktop/log` 下 gameserver/worldserver/commonserver，成功后删除压缩包。参数与依赖见 [McpServer.md](McpServer.md)。
+日志下载：日期、源/包、空格分词且条件、查日志/压缩/下载可选。默认昨天至今。远端命令由 [ShCmds](src/com/gamer/data/file/ssh/ShCmds.java) 现场组合，经 OpenSSH `sh -s` 执行，不再使用 `copylog.sh`。压缩包解到 `Desktop/log` 下各服目录，成功后删除压缩包。
 
 ### GD文件查看
 
@@ -218,15 +235,31 @@ java -Dfile.encoding=UTF-8 -jar WindowsTools.jar
 
 首次点「数据库」才 [WindowsTools.ensureDbModule()](src/com/gamer/data/file/WindowsTools.java) 创建 [BrowseModule](src/com/gamer/data/file/db/BrowseModule.java)，避免启动就加载 JDBC / proto jar。
 
-- 连接、BLOB 规则、jar 路径、每页行数只改 [DbConfig](src/com/gamer/data/file/config/DbConfig.java)，改完重新编译 WindowsTools；界面只展示，不能增删改
-- 左：连接/表树 + BLOB 规则表；右：筛选、结果、分页、日志
-- 按钮：测试连接、关闭连接、重载 proto jar
-- 双击连接展开表，双击表分页查数据；BLOB 按 `BLOB_RULES` 解 PB
-- 结果表只读，按格选中，`Ctrl+C` / 右键复制，不写库；双击 BLOB 格弹只读详情
+- 连接、BLOB 规则、每页行数在 DbConfig.txt。界面「编辑连接 / 编辑规则」确认后写回该文件。jar 路径随工作区计算
+- 上：新建查询、测试连接、关闭连接、刷新、编辑连接、编辑规则、重载 jar
+- 左：搜索框。地址、端口、用户、密码相同的连接合成一个账号；单击账号列出库，单击库列出「表 N」和表注释。连通过的账号名前是绿点
+- 右：可关闭的多页签。单击表打开数据页（筛选、分页、选列）；新建查询或右键「查询此表 / 执行SQL文件」打开 SQL 页。同一连接同一张表只保留一个数据页
+- 底：`地址:端口`、库名、当前页状态；上面留三行日志
+- 结果表只读，按格选中，`Ctrl+C` / 右键复制，不写库；双击 BLOB 格弹只读详情。BLOB 仍按规则解 PB
 
 ### analysis
 
 [AuthTokenPanel](src/com/gamer/data/file/analysis/AuthTokenPanel.java) 两个子页：Token 分析、查设备（[DeviceLookup](src/com/gamer/data/file/analysis/DeviceLookup.java)，连库读 [DbConfig](src/com/gamer/data/file/config/DbConfig.java)）。文本区右键可复制。
+
+### 脚本管理
+
+位于 `analysis` 右边。新建时一次填写中文名、带后缀的原本文件名和正文；中文名、原本文件名各自唯一，Windows 文件名不区分大小写。文件名禁止 `\ / : * ? " < > |`，创建后不可修改；中文名通过「改名」修改。
+
+脚本库在 ScriptConfig.txt。每条以 `@@script` 开始、`@@end` 结束，中间是中文名、原文件名和正文。新建、改名、保存、删除都写这个文件。正文里不要单独写一行 `@@end`。
+
+导出窗口默认打开 `WindowsTools.jar` 所在目录，IDE 启动时使用当前工作目录；文件名默认使用原文件名。把编辑框当前正文按 UTF-8 原样写入选定文件，同名覆盖，不插入中文名。不创建专用目录。
+
+- 列表只显示中文名；单击读取已保存正文，切换脚本直接丢弃未保存的编辑。
+- 「保存」把当前正文写回 ScriptConfig.txt；「改名」只改中文名，保留当前编辑正文。
+- 正文和中文名没有变化时，不重写文件。
+- 右键「导出」选择目标文件，写入文本框当前正文，不保存到库。
+- 右键「删除」只从 ScriptConfig.txt 删除条目，保留已导出文件。
+- 本页没有脚本执行功能。
 
 ---
 
@@ -292,8 +325,7 @@ Skill：[excel](../.cursor/skills/excel/SKILL.md)、[mysql](../.cursor/skills/my
 
 数据库工具用 `target=local|test` 选环境。构建执行 `ant p-McpServer`。产物目录双击 `McpServer.bat` 用菜单管理（启动/停止/登录启动）。完整说明见同目录 `McpServer.md`。
 
-新通用 [player-log-check](../.cursor/skills/player-log-check/SKILL.md) 必须有 roleId，只用
-`player_db_query`：同目录 [McpDatabaseConfig.json](McpDatabaseConfig.json) 多连接、索引等值查询、5 秒硬限时；本地旧模式和账号权限不变。
+按完整 roleId 分析桌面已有日志见 [player-log-check](../.cursor/skills/player-log-check/SKILL.md)。
 
 ---
 
@@ -326,5 +358,14 @@ WindowsTools 开着时也可在 CMD 页、工作目录选本工程，执行 `ant
 |---|---|---|
 | WindowsTools 开着打包，界面仍是旧代码（`copy /Y` 只换文件，JVM 不热更） | 关 jar 再开；或接受「下次启动才是新包」 | **推荐**打完后关了再开 |
 | MCP jar 正在运行，替换后进程仍是旧代码 | 双击 `McpServer.bat` 选重启 | **推荐** `p-McpServer` 后立即重启 |
-| WindowsTools 路径/库账号写死本机，别人机器对不上 | 改 [PathConfig](src/com/gamer/data/file/config/PathConfig.java) / [DbConfig](src/com/gamer/data/file/config/DbConfig.java) / [SshConfig](src/com/gamer/data/file/config/SshConfig.java)，再编译 | **推荐**只改对应常量；MCP 路径不写盘符，换机不用改 Java |
+| 路径、库账号要换机器 | 改桌面 `work\tool\config` 里对应 txt，WindowsTools 点「重载配置」；MCP 改 Path/Db/Redis 后重启 | **推荐**只改 txt，不必为改配置打包 |
 | `copy /Y` 也失败（权限或强占用） | 结束进程后重跑；已留下 `.jar.tmp` | **推荐**先关占用再 `ant`，避免留下半成品 |
+
+### 轮询回归
+
+Windows / Java 8，先编译，再验证真实子进程停止、任务隔离、常驻页签、切换、清空和重启：
+
+```bat
+javac -encoding UTF-8 -cp build/classes -d build/verify/testclasses test/com/gamer/data/file/poll/PollCmdTest.java
+java -cp build/classes;build/verify/testclasses com.gamer.data.file.poll.PollCmdTest
+```

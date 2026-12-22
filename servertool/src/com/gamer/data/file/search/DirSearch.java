@@ -100,8 +100,34 @@ final class DirSearch {
      */
     private Result scan(File baseDirectory, String queryLower) {
         MutableResult result = new MutableResult();
-        collect(baseDirectory, queryLower, result, new HashSet<>());
-        result.files.sort((left, right) -> left.getAbsolutePath().compareToIgnoreCase(right.getAbsolutePath()));
+        File[] children = baseDirectory.listFiles();
+        if (children == null) {
+            return new Result(Collections.emptyList(), false);
+        }
+        java.util.Arrays.sort(children, (left, right) -> {
+            if (left.isDirectory() != right.isDirectory()) {
+                return left.isDirectory() ? -1 : 1;
+            }
+            return left.getName().compareToIgnoreCase(right.getName());
+        });
+        // 当前目录命中排在前面，再下钻子目录
+        for (File child : children) {
+            if (child.getName().toLowerCase(Locale.ROOT).contains(queryLower)) {
+                result.files.add(child);
+                if (result.files.size() >= maxResults) {
+                    result.limitReached = true;
+                    return new Result(result.files, true);
+                }
+            }
+        }
+        for (File child : children) {
+            if (child.isDirectory() && !Files.isSymbolicLink(child.toPath())) {
+                collect(child, queryLower, result, new HashSet<>());
+                if (result.limitReached) {
+                    break;
+                }
+            }
+        }
         return new Result(result.files, result.limitReached);
     }
 

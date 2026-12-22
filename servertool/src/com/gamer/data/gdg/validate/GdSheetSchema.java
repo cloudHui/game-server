@@ -78,24 +78,24 @@ public class GdSheetSchema {
         return columns;
     }
 
-    /**
-     * 获取列字段名（表头第 1 行）。
-     *
-     * @param colIdx
-     *            列索引（0-based）
-     * @return 列名
-     */
+    /** @param colIdx 列索引（0-based） @return 表头第 1 行的列名 */
     public String getColumnName(int colIdx) {
-        // 表头缺失则返回空
+        return columnName(headRows, colIdx);
+    }
+
+    /**
+     * @param headRows 表头行
+     * @param colIdx 列索引（0-based）
+     * @return 列名，表头缺失或列无效时返回空串
+     */
+    static String columnName(List<String[]> headRows, int colIdx) {
         if (headRows == null || headRows.isEmpty() || colIdx < 0) {
             return "";
         }
-        // 取第 1 行列名行
         String[] names = headRows.get(0);
         if (colIdx >= names.length || names[colIdx] == null) {
             return "";
         }
-        // 返回列名
         return names[colIdx];
     }
 }

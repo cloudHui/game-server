@@ -10,6 +10,7 @@ import javax.swing.filechooser.FileSystemView;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 
+import com.gamer.data.file.utils.SysFiles;
 import com.gamer.data.ui.ViewUi;
 
 /**
@@ -21,7 +22,7 @@ public class Renderer extends DefaultTreeCellRenderer {
     private final FileSystemView fsv = FileSystemView.getFileSystemView();
 
     /** 根节点「我的目录」图标，避免每次绘制 new File(user.home) */
-    private final Icon homeIcon = fsv.getSystemIcon(new File(System.getProperty("user.home")));
+    private final Icon homeIcon = fsv.getSystemIcon(SysFiles.home());
 
     /**
      * 与其它页签统一选中色。

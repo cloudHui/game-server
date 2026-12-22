@@ -7,9 +7,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import com.gamer.data.file.cmd.Logs;
 import com.gamer.data.file.cmd.TaskLogView;
+import com.gamer.data.file.utils.SysFiles;
 import com.gamer.data.process.ProcessOptions;
 import com.gamer.data.process.ProcessOutput;
 import com.gamer.data.process.ProcessRunner;
@@ -29,8 +31,7 @@ public final class Pipe {
      * @return 字符集
      */
     public static Charset cmdCs() {
-        String os = System.getProperty("os.name", "");
-        if (!os.toUpperCase().startsWith("WINDOWS")) {
+        if (!SysFiles.windows()) {
             return StandardCharsets.UTF_8;
         }
         try {
@@ -102,7 +103,21 @@ public final class Pipe {
      */
     public static int runLines(List<String> cmd, File workDir, Map<String, String> env, boolean nulIn,
         Charset charset, ProcessOutput consumer) throws IOException {
-        return runLines(cmd, workDir, env, nulIn, null, charset, consumer);
+        return runLines(cmd, workDir, env, nulIn, null, charset, consumer, null);
+    }
+
+    /**
+     * 跑命令；{@code stopWhen} 为 true 时结束进程树。供 svn 冲突交互时放开后续任务。
+     *
+     * @param stopWhen
+     *            停止条件，可空
+     * @return 退出码
+     * @throws IOException
+     *             启动、读取或中断失败
+     */
+    public static int runLines(List<String> cmd, File workDir, Map<String, String> env, boolean nulIn,
+        Charset charset, BooleanSupplier stopWhen, ProcessOutput consumer) throws IOException {
+        return runLines(cmd, workDir, env, nulIn, null, charset, consumer, stopWhen);
     }
 
     /**
@@ -128,12 +143,27 @@ public final class Pipe {
      */
     public static int runLines(List<String> cmd, File workDir, Map<String, String> env, boolean nulIn, File stdinFile,
         Charset charset, ProcessOutput consumer) throws IOException {
+        return runLines(cmd, workDir, env, nulIn, stdinFile, charset, consumer, null);
+    }
+
+    /**
+     * 跑命令；stdinFile 非空则从该文件喂 stdin，stopWhen 非空则可中途结束进程树。
+     *
+     * @param stopWhen
+     *            停止条件，可空
+     * @return 退出码
+     * @throws IOException
+     *             启动、读取或中断失败
+     */
+    private static int runLines(List<String> cmd, File workDir, Map<String, String> env, boolean nulIn, File stdinFile,
+        Charset charset, ProcessOutput consumer, BooleanSupplier stopWhen) throws IOException {
         ProcessOptions options = new ProcessOptions()
             .workDirectory(workDir)
             .environment(env)
             .nullInput(stdinFile == null && nulIn)
             .inputFile(stdinFile)
-            .charset(charset);
+            .charset(charset)
+            .stopWhen(stopWhen);
         return ProcessRunner.run(cmd, options, consumer);
     }
 

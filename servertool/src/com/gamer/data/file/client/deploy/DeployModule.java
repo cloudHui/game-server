@@ -16,8 +16,9 @@ import java.util.List;
 
 import com.gamer.data.file.cmd.Logs;
 import com.gamer.data.file.cmd.TaskLogView;
-import com.gamer.data.task.BackgroundTasks;
+import com.gamer.data.file.utils.SysFiles;
 import com.gamer.data.file.zip.ZipArchiveModule;
+import com.gamer.data.task.BackgroundTasks;
 
 /**
  * 客户端压缩包解压与部署 Module。
@@ -592,7 +593,7 @@ public final class DeployModule {
             if (cachedLockProbeScript != null && cachedLockProbeScript.isFile()) {
                 return cachedLockProbeScript;
             }
-            File scriptFile = new File(System.getProperty("java.io.tmpdir"), "kw-deploy-lock-probe.ps1");
+            File scriptFile = SysFiles.temp("kw-deploy-lock-probe.ps1");
             writeLockProbeScript(scriptFile);
             scriptFile.deleteOnExit();
             cachedLockProbeScript = scriptFile;

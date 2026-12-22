@@ -2,13 +2,8 @@ package com.gamer.data.gdg.excel;
 
 import java.io.File;
 import java.io.InputStream;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
-
-import javax.xml.parsers.SAXParserFactory;
 
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.ss.util.CellReference;
@@ -22,30 +17,17 @@ import org.xml.sax.InputSource;
 import org.xml.sax.XMLReader;
 
 import com.gamer.data.gdg.util.GdDataFormatter;
+import com.gamer.data.util.IoUtils;
 
 /**
  * xlsx SAX 按行读取（供 GD 流式校验/写入）。
  */
 public final class XlsxSheetStreamReader {
 
-    /** 同一 xlsx 并发 SAX 读时串行化，避免 OPC 包争用 */
-    private static final Map<String, Object> READ_LOCKS = new ConcurrentHashMap<>();
-
     /**
      * 禁止实例化。
      */
     private XlsxSheetStreamReader() {
-    }
-
-    private static Object readLockFor(File xlsxFile) throws Exception {
-        String key = xlsxFile.getCanonicalPath();
-        Object lock = READ_LOCKS.get(key);
-        if (lock == null) {
-            Object created = new Object();
-            Object existing = READ_LOCKS.putIfAbsent(key, created);
-            lock = existing != null ? existing : created;
-        }
-        return lock;
     }
 
     /**
@@ -56,7 +38,7 @@ public final class XlsxSheetStreamReader {
      * @throws Exception 读取失败
      */
     public static List<String> readSheetNames(File xlsxFile) throws Exception {
-        synchronized (readLockFor(xlsxFile)) {
+        synchronized (XlsxStreams.readLockFor(xlsxFile)) {
             return readSheetNamesUnlocked(xlsxFile);
         }
     }
@@ -68,18 +50,6 @@ public final class XlsxSheetStreamReader {
         } finally {
             session.close();
         }
-    }
-
-    /**
-     * 流式读取指定 Sheet 的每一行。
-     *
-     * @param xlsxFile xlsx 文件
-     * @param sheetName Sheet 名
-     * @param handler 行回调
-     * @throws Exception 读取失败
-     */
-    public static void readSheetRows(File xlsxFile, String sheetName, GdStreamRowHandler handler) throws Exception {
-        readSheetRows(xlsxFile, sheetName, handler, null);
     }
 
     /**
@@ -98,7 +68,7 @@ public final class XlsxSheetStreamReader {
      */
     public static void readSheetRows(File xlsxFile, String sheetName, GdStreamRowHandler handler,
         XlsxStyles.Warn styleWarn) throws Exception {
-        synchronized (readLockFor(xlsxFile)) {
+        synchronized (XlsxStreams.readLockFor(xlsxFile)) {
             XlsxOpcSession session = XlsxOpcSession.open(xlsxFile);
             try {
                 readSheetRows(session, sheetName, handler, styleWarn);
@@ -147,7 +117,7 @@ public final class XlsxSheetStreamReader {
             ReadOnlySharedStringsTable sst = new ReadOnlySharedStringsTable(pkg);
             XSSFReader reader = session.getReader();
             StylesTable styles = XlsxStyles.read(reader, styleWarn);
-            sheetStream = openSheetStream(reader, sheetName);
+            sheetStream = XlsxStreams.openSheetStream(reader, sheetName);
             if (sheetStream == null) {
                 throw new IllegalArgumentException("找不到sheet: " + sheetName);
             }
@@ -155,50 +125,11 @@ public final class XlsxSheetStreamReader {
             SheetContentsHandler rowHandler = new GdSaxRowAdapter(handler);
             // false：读公式求值结果（#N/A 等），供 Excel错误值 校验；true 时共享公式格可能读出空串而漏检
             XSSFSheetXMLHandler sheetHandler = new XSSFSheetXMLHandler(styles, null, sst, rowHandler, formatter, false);
-            XMLReader xmlReader = newNamespaceAwareXmlReader();
+            XMLReader xmlReader = XlsxStreams.newNamespaceAwareXmlReader();
             xmlReader.setContentHandler(sheetHandler);
             xmlReader.parse(new InputSource(sheetStream));
         } finally {
-            closeQuietly(sheetStream);
-        }
-    }
-
-    /**
-     * 创建 namespace-aware XMLReader。
-     */
-    private static XMLReader newNamespaceAwareXmlReader() throws Exception {
-        SAXParserFactory factory = SAXParserFactory.newInstance();
-        factory.setNamespaceAware(true);
-        return factory.newSAXParser().getXMLReader();
-    }
-
-    /**
-     * 按名称打开 Sheet 流。
-     */
-    private static InputStream openSheetStream(XSSFReader reader, String targetName) throws Exception {
-        Iterator<InputStream> sheets = reader.getSheetsData();
-        XSSFReader.SheetIterator shIt = (XSSFReader.SheetIterator) sheets;
-        while (shIt.hasNext()) {
-            InputStream stream = shIt.next();
-            String name = shIt.getSheetName();
-            if (name != null && name.equals(targetName)) {
-                return stream;
-            }
-            closeQuietly(stream);
-        }
-        return null;
-    }
-
-    /**
-     * 关闭 InputStream。
-     */
-    private static void closeQuietly(InputStream in) {
-        if (in == null) {
-            return;
-        }
-        try {
-            in.close();
-        } catch (Exception ignored) {
+            IoUtils.closeQuietly(sheetStream);
         }
     }
 

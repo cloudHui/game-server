@@ -1,7 +1,11 @@
 package com.gamer.data.file.task;
 
 import java.awt.BorderLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 
+import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 
@@ -15,16 +19,20 @@ import com.gamer.data.file.mcp.LogCleaner;
 import com.gamer.data.file.poll.PollCmdPanel;
 import com.gamer.data.file.port.Port;
 import com.gamer.data.file.report.Pull;
-import com.gamer.data.file.report.Unpack;
+import com.gamer.data.file.report.RemoteJobs;
+import com.gamer.data.file.reset.ResetTask;
+import com.gamer.data.file.sync.SyncPanel;
 import com.gamer.data.ui.ViewUi;
 
 /**
- * 「任务」页：测服、客户端、端口、定时与轮询。
+ * 「任务」页：常用任务与同步到其他服。
  */
 public final class TaskPanel {
 
     /** 页签标题。 */
     public static final String TAB_TITLE = "任务";
+    /** 三页共用：左功能、右日志。 */
+    private static final double SPLIT = 0.55;
 
     private TaskPanel() {}
 
@@ -39,64 +47,140 @@ public final class TaskPanel {
             Logs.bindExecutable(CleanLog.LOG_KEY, CleanLog.TAB_TITLE, LogCleaner::run);
             Logs.bindExecutable(Log.LOG_KEY, Log.TAB_TITLE, ClientDownloader::download);
             Logs.bindExecutable(DeployModule.LOG_KEY, DeployModule.TAB_TITLE, DeployModule::run);
-            Logs.bindExecutable(Pull.LOG_KEY, Pull.TAB_TITLE, Pull::run);
             Logs.bindExecutable(Port.KEY, Port.TITLE, Port::queryInput);
+            ResetTask.bind();
         });
-        Pull.setScheduled(true);
-        ClientDownloader.setScheduled(true);
-        LogCleaner.setScheduled(true);
-        Scheduler.start();
 
-        JPanel root = new JPanel(new BorderLayout(6, 4));
-        ViewUi.page(root, 4, 8, 4, 8);
-        root.add(ViewUi.stack(buildCards(), buildTools(logs)), BorderLayout.NORTH);
-        root.add(logs, BorderLayout.CENTER);
-        root.add(Logs.execBar(logs, "下载点按钮；可切页签再执行。", null), BorderLayout.SOUTH);
-        return root;
+        JTabbedPane pages = ViewUi.tabs();
+        pages.addTab("常用任务", split(buildTop(logs), logPane(logs, "点按钮或下方执行。")));
+        pages.addTab("下载日志", downloadPage());
+        pages.addTab("同步到其他服", new SyncPanel());
+        JPanel page = new JPanel(new BorderLayout());
+        page.add(pages, BorderLayout.CENTER);
+        Scheduler.start();
+        return page;
     }
 
     /**
-     * 测服 / 客户端 / 端口，顶对齐不等高拉伸。
+     * 左边功能，右边日志。
      *
-     * @return 卡片行
+     * @param form
+     *            功能
+     * @param logs
+     *            日志
+     * @return 分栏
      */
-    private static JPanel buildCards() {
-        JPanel server = ViewUi.stack(
-            TaskFields.sshPullRow(ViewUi.primary(Logs.boundButton("下载服务日志", Pull.LOG_KEY)), Unpack.pauseButton(),
-                Unpack.haltButton()),
-            TaskFields.sshHostRow(), TaskFields.sshKeyRow());
+    private static JPanel split(JComponent form, JComponent logs) {
+        JPanel page = new JPanel(new BorderLayout());
+        ViewUi.page(page);
+        page.add(ViewUi.splitH(form, logs, SPLIT), BorderLayout.CENTER);
+        return page;
+    }
+
+    /**
+     * 日志栏加底部执行、清空。
+     *
+     * @param logs
+     *            页签
+     * @param hint
+     *            提示
+     * @return 右侧
+     */
+    private static JPanel logPane(JTabbedPane logs, String hint) {
+        JPanel pane = new JPanel(new BorderLayout(0, 4));
+        pane.setOpaque(false);
+        pane.add(logs, BorderLayout.CENTER);
+        pane.add(Logs.execBar(logs, hint, null), BorderLayout.SOUTH);
+        return pane;
+    }
+
+    /**
+     * 左边条件与命中文件，右边本次下载日志。
+     *
+     * @return 页
+     */
+    private static JPanel downloadPage() {
+        JTabbedPane logs = ViewUi.logTabs();
+        Logs.bindTo(logs, () -> Logs.bindExecutable(Pull.LOG_KEY, Pull.TAB_TITLE, Pull::run));
+        JPanel form = new JPanel(new BorderLayout(0, 6));
+        form.setOpaque(false);
+        form.add(ViewUi.compactCard("下载日志", RemoteJobs.panel()), BorderLayout.NORTH);
+        form.add(RemoteJobs.queryPanel().hitCard(), BorderLayout.CENTER);
+        return split(form, Logs.side(logs));
+    }
+
+    /**
+     * 客户端、端口、定时、轮询。
+     *
+     * @param logs
+     *            任务日志栏，轮询页签挂这里
+     * @return 上区
+     */
+    private static JPanel buildTop(JTabbedPane logs) {
         JPanel client = ViewUi.stack(
             ViewUi.line(Logs.boundButton("客户端下载", Log.LOG_KEY), Logs.boundButton("解压并部署", DeployModule.LOG_KEY),
                 Logs.boundButton("清理以前日志", CleanLog.LOG_KEY)),
             TaskFields.clientRow());
-        return ViewUi.topCards(ViewUi.compactCard("服务", server), ViewUi.compactCard("客户端", client), Port.card());
+        JPanel grid = new JPanel(new GridBagLayout());
+        grid.setOpaque(false);
+        place(grid, ViewUi.compactCard("客户端", client), 0, 0, 1, 1, 1.45);
+        place(grid, Port.card(), 1, 0, 1, 1, 0.75);
+        place(grid, buildSchedule(), 0, 1, 2, 1, 0);
+        place(grid, PollCmdPanel.form(logs), 0, 2, 2, 1, 0);
+        place(grid, ResetTask.panel(), 0, 3, 2, 1, 0);
+        // 权重全是 0 时，多出来的高度会拆到卡片上下两边。最后一行吃掉，空白只留在下面。
+        GridBagConstraints rest = new GridBagConstraints();
+        rest.gridy = 4;
+        rest.gridwidth = 2;
+        rest.weightx = 1;
+        rest.weighty = 1;
+        JPanel pad = new JPanel();
+        pad.setOpaque(false);
+        grid.add(pad, rest);
+        return grid;
     }
 
     /**
-     * 工作日定时 + 轮询。
+     * 按内容高度放进格子，横向仍按权重分宽。
      *
-     * @param logs
-     *            任务日志栏，轮询页签挂这里
-     * @return 一行
+     * @param grid
+     *            上区
+     * @param card
+     *            卡片
+     * @param x
+     *            列
+     * @param y
+     *            行
+     * @param w
+     *            占列数
+     * @param h
+     *            占行数
+     * @param weightx
+     *            横向权重，0 表示不改列宽
      */
-    private static JPanel buildTools(JTabbedPane logs) {
-        JPanel tools = new JPanel(new BorderLayout(6, 0));
-        tools.setOpaque(false);
-        tools.add(buildSchedule(), BorderLayout.WEST);
-        tools.add(PollCmdPanel.form(logs), BorderLayout.CENTER);
-        return tools;
+    private static void place(JPanel grid, JComponent card, int x, int y, int w, int h, double weightx) {
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = x;
+        gbc.gridy = y;
+        gbc.gridwidth = w;
+        gbc.gridheight = h;
+        gbc.weightx = weightx;
+        gbc.weighty = 0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.anchor = GridBagConstraints.NORTHWEST;
+        gbc.insets = new Insets(y == 0 ? 0 : 4, x == 0 ? 0 : 6, 0, 0);
+        grid.add(ViewUi.hug(card), gbc);
     }
 
     /**
-     * 工作日 10:00 勾选，默认开。
+     * 工作日 10:00。勾选才登记，默认只清日志。
      *
      * @return 一行
      */
     private static JPanel buildSchedule() {
-        JPanel row = ViewUi.line(ViewUi.check("测服下载", true, Pull::setScheduled),
-            ViewUi.check("客户端下载", true, ClientDownloader::setScheduled),
+        JPanel row = ViewUi.line(ViewUi.check("客户端下载", false, ClientDownloader::setScheduled),
             ViewUi.check("清理以前日志", true, LogCleaner::setScheduled));
-        row.setToolTipText("默认开，可关；部署 / 端口只手动。关程序后下次仍默认开。");
+        row.setToolTipText("勾着才在工作日 10:00 执行。默认只清日志。日志下载只手动。重启恢复默认。");
         return ViewUi.compactCard("定时 工作日 10:00", row);
     }
 }

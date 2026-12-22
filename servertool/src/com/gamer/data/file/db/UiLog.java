@@ -82,4 +82,23 @@ final class UiLog {
             // 截断失败忽略
         }
     }
+
+    /**
+     * SwingWorker 失败时剥掉 ExecutionException，留下数据库真正的报错。
+     *
+     * @param error
+     *            异常
+     * @return 给人看的一句
+     */
+    static String errorText(Throwable error) {
+        Throwable cur = error;
+        if (cur instanceof java.util.concurrent.ExecutionException && cur.getCause() != null) {
+            cur = cur.getCause();
+        }
+        if (cur == null) {
+            return "";
+        }
+        String message = cur.getMessage();
+        return message == null || message.isEmpty() ? cur.toString() : message;
+    }
 }

@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.commands.CommandHandler;
+import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.core.CommandResult;
 import com.gamer.data.mpcserver.core.FileSandbox;
 import com.gamer.data.mpcserver.core.McpServiceLog;
@@ -51,10 +51,10 @@ public class Search implements CommandHandler {
         }
         String excludePatterns = McpUtils.text(params, "excludePatterns");
         int maxResults =
-            normalizePositiveInt(McpUtils.intVal(params, "maxResults"), DEFAULT_MAX_RESULTS, MAX_MAX_RESULTS);
-        int maxDepth = normalizePositiveInt(McpUtils.intVal(params, "maxDepth"), DEFAULT_MAX_DEPTH, MAX_MAX_DEPTH);
-        int maxNodes = normalizePositiveInt(McpUtils.intVal(params, "maxNodes"), DEFAULT_MAX_NODES, MAX_MAX_NODES);
-        int maxOutputChars = normalizePositiveInt(McpUtils.intVal(params, "maxOutputChars"), DEFAULT_MAX_OUTPUT_CHARS,
+            McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxResults"), DEFAULT_MAX_RESULTS, MAX_MAX_RESULTS);
+        int maxDepth = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxDepth"), DEFAULT_MAX_DEPTH, MAX_MAX_DEPTH);
+        int maxNodes = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxNodes"), DEFAULT_MAX_NODES, MAX_MAX_NODES);
+        int maxOutputChars = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxOutputChars"), DEFAULT_MAX_OUTPUT_CHARS,
             MAX_OUTPUT_CHARS_UPPER_BOUND);
 
         FileSandbox sbx = ctx.fileSandbox();
@@ -63,10 +63,10 @@ public class Search implements CommandHandler {
         }
         File baseDir = sbx.requireAllowedDirectory(path);
 
-        List<String> excludes = parseExcludePatterns(excludePatterns);
+        List<String> excludes = FileSandbox.parseExcludePatterns(excludePatterns);
         List<String> matches = new ArrayList<>();
         SearchState state = new SearchState(maxResults, maxDepth, maxNodes);
-        state.visitedDirs.add(safeCanonical(baseDir));
+        state.visitedDirs.add(FileSandbox.safeCanonical(baseDir));
         long startNano = System.nanoTime();
         walk(baseDir, baseDir, pattern.trim(), excludes, sbx, 0, matches, state);
         long elapsedMs = (System.nanoTime() - startNano) / 1000000L;
@@ -144,18 +144,18 @@ public class Search implements CommandHandler {
                 if (!sbx.isPathAllowed(c)) {
                     continue;
                 }
-                String rel = relativize(root, c);
-                if (matchesAny(rel, excludes)) {
+                String rel = FileSandbox.relativize(root, c);
+                if (FileSandbox.matchesAny(rel, excludes)) {
                     continue;
                 }
-                if (wildcardMatch(pattern, rel)) {
+                if (FileSandbox.wildcardMatch(pattern, rel)) {
                     if (out.size() >= state.maxResults) {
                         state.resultLimited = true;
                         return;
                     }
                     out.add(c.getPath());
                 }
-                String canon = safeCanonical(c);
+                String canon = FileSandbox.safeCanonical(c);
                 if (state.visitedDirs.contains(canon)) {
                     continue;
                 }
@@ -166,11 +166,11 @@ public class Search implements CommandHandler {
                 if (!sbx.isPathAllowedFast(c)) {
                     continue;
                 }
-                String rel = relativize(root, c);
-                if (matchesAny(rel, excludes)) {
+                String rel = FileSandbox.relativize(root, c);
+                if (FileSandbox.matchesAny(rel, excludes)) {
                     continue;
                 }
-                if (wildcardMatch(pattern, rel)) {
+                if (FileSandbox.wildcardMatch(pattern, rel)) {
                     if (out.size() >= state.maxResults) {
                         state.resultLimited = true;
                         return;
@@ -179,73 +179,6 @@ public class Search implements CommandHandler {
                 }
             }
         }
-    }
-
-    private List<String> parseExcludePatterns(String excludePatterns) {
-        List<String> out = new ArrayList<>();
-        if (excludePatterns == null || excludePatterns.trim().isEmpty()) {
-            return out;
-        }
-        String[] arr = excludePatterns.split(",");
-        for (String s : arr) {
-            String p = s == null ? null : s.trim();
-            if (p == null || p.isEmpty()) {
-                continue;
-            }
-            out.add(p);
-        }
-        return out;
-    }
-
-    private boolean matchesAny(String rel, List<String> patterns) {
-        if (patterns == null || patterns.isEmpty()) {
-            return false;
-        }
-        String text = rel == null ? "" : rel;
-        for (String p : patterns) {
-            if (p == null || p.trim().isEmpty()) {
-                continue;
-            }
-            if (wildcardMatch(p, text)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private String relativize(File root, File child) {
-        String r = root.getAbsolutePath().replace('\\', '/');
-        String c = child.getAbsolutePath().replace('\\', '/');
-        if (c.startsWith(r)) {
-            String s = c.substring(r.length());
-            if (s.startsWith("/")) {
-                s = s.substring(1);
-            }
-            return s;
-        }
-        return c;
-    }
-
-    private String safeCanonical(File f) {
-        if (f == null) {
-            return "";
-        }
-        try {
-            return f.getCanonicalPath();
-        } catch (Exception e) {
-            return f.getAbsolutePath();
-        }
-    }
-
-    private int normalizePositiveInt(Integer val, int def, int max) {
-        int v = val == null ? def : val;
-        if (v <= 0) {
-            v = def;
-        }
-        if (v > max) {
-            v = max;
-        }
-        return v;
     }
 
     private String buildTruncatedHint(SearchState state, boolean charTruncated) {
@@ -265,52 +198,6 @@ public class Search implements CommandHandler {
         }
         sb.append(")");
         return sb.toString();
-    }
-
-    /**
-     * 简单通配符匹配：* 和 ?。
-     */
-    private boolean wildcardMatch(String pattern, String text) {
-        if (pattern == null) {
-            return false;
-        }
-        if (text == null) {
-            text = "";
-        }
-        // 统一分隔符
-        text = text.replace('\\', '/');
-        pattern = pattern.replace('\\', '/');
-
-        int p = 0;
-        int t = 0;
-        int star = -1;
-        int mark = -1;
-
-        while (t < text.length()) {
-            if (p < pattern.length() && (pattern.charAt(p) == '?' || pattern.charAt(p) == text.charAt(t))) {
-                p++;
-                t++;
-                continue;
-            }
-            if (p < pattern.length() && pattern.charAt(p) == '*') {
-                star = p;
-                p++;
-                mark = t;
-                continue;
-            }
-            if (star != -1) {
-                p = star + 1;
-                mark++;
-                t = mark;
-                continue;
-            }
-            return false;
-        }
-
-        while (p < pattern.length() && pattern.charAt(p) == '*') {
-            p++;
-        }
-        return p == pattern.length();
     }
 
     private static class SearchState {

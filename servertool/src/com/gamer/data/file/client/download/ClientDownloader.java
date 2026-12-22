@@ -1,14 +1,19 @@
 package com.gamer.data.file.client.download;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import com.gamer.data.file.client.workday.Scheduler;
 import com.gamer.data.file.cmd.Logs;
 import com.gamer.data.file.cmd.TaskLogView;
+import com.gamer.data.file.config.ConfigFiles;
 import com.gamer.data.task.BackgroundTasks;
 
 /**
@@ -16,8 +21,14 @@ import com.gamer.data.task.BackgroundTasks;
  */
 public final class ClientDownloader {
 
-    /** 输入框初始值与非法回退：基准 2026-08-14 / 85 / 156，探测范围构建号 +10、序号 +20。 */
-    private static final Params DEFAULTS = new Params(LocalDate.of(2026, 9, 3), 95, 178, 10, 20);
+    private static final Logger LOGGER = Logger.getLogger(ClientDownloader.class.getName());
+
+    /** 输入框初始值与非法回退。来自 ClientConfig.txt。 */
+    private static Params defaults;
+
+    static {
+        load();
+    }
 
     private static boolean downloadRunning;
 
@@ -81,10 +92,68 @@ public final class ClientDownloader {
     }
 
     /**
+     * 从 ClientConfig.txt 装入。文件不存在时写入内置参数。
+     */
+    public static void load() {
+        String text;
+        try {
+            text = ConfigFiles.require("ClientConfig.txt");
+        } catch (IOException e) {
+            throw new IllegalStateException(e.getMessage());
+        }
+        Map<String, List<String>> sections = ConfigFiles.sections(text);
+        defaults = new Params(parseDate(ConfigFiles.value(sections, "DATE", "1970-01-01")),
+            ConfigFiles.intValue(sections, "BUILD", 1), ConfigFiles.intValue(sections, "INDEX", 1),
+            ConfigFiles.intValue(sections, "BUILD_RANGE", 1), ConfigFiles.intValue(sections, "INDEX_RANGE", 1));
+    }
+
+    /**
+     * 记住界面上的五个输入并写回 ClientConfig.txt。非法项沿用当前默认。
+     *
+     * @param texts 与输入框同序
+     */
+    public static void remember(String[] texts) {
+        defaults = parseFields(texts).params;
+        save();
+    }
+
+    /**
      * @return 客户端下载默认参数
      */
     public static Params getDefaults() {
-        return DEFAULTS;
+        return defaults;
+    }
+
+    /**
+     * 写回 ClientConfig.txt。
+     */
+    public static void save() {
+        String[] texts = defaults.toFieldTexts();
+        StringBuilder sb = new StringBuilder();
+        sb.append("# 客户端下载参数。改完在 WindowsTools 点「重载配置」。\n");
+        sb.append("[value]\n");
+        ConfigFiles.appendValue(sb, "DATE", texts[0]);
+        ConfigFiles.appendValue(sb, "BUILD", texts[1]);
+        ConfigFiles.appendValue(sb, "INDEX", texts[2]);
+        ConfigFiles.appendValue(sb, "BUILD_RANGE", texts[3]);
+        ConfigFiles.appendValue(sb, "INDEX_RANGE", texts[4]);
+        try {
+            ConfigFiles.write(ConfigFiles.file("ClientConfig.txt"), sb.toString());
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, "写入 ClientConfig.txt 失败", e);
+        }
+    }
+
+    /**
+     * @param text 日期文本
+     * @return 日期，非法时用 1970-01-01
+     */
+    private static LocalDate parseDate(String text) {
+        try {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException e) {
+            return LocalDate.of(1970, 1, 1);
+        }
     }
 
     /**
@@ -95,17 +164,17 @@ public final class ClientDownloader {
      * @return 解析结果
      */
     public static ParseResult parseFields(String[] texts) {
-        String[] canonical = DEFAULTS.toFieldTexts();
+        String[] canonical = defaults.toFieldTexts();
         List<String> warnings = new ArrayList<>();
         LocalDate date = parseIsoDate(textAt(texts, 0));
         if (date == null) {
-            date = DEFAULTS.baseDate;
+            date = defaults.baseDate;
             warnings.add(invalidWarn("基准日期", date));
         } else {
             canonical[0] = date.toString();
         }
-        int[] ints = new int[] {DEFAULTS.baseBuildNumber, DEFAULTS.basePackageIndex, DEFAULTS.buildRange,
-            DEFAULTS.indexRange};
+        int[] ints = new int[] {defaults.baseBuildNumber, defaults.basePackageIndex, defaults.buildRange,
+            defaults.indexRange};
         String[] intNames = new String[] {"基准构建号", "基准包名序号", "构建号范围", "序号范围"};
         for (int i = 0; i < ints.length; i++) {
             Integer parsed = parsePositiveInteger(textAt(texts, i + 1));

@@ -3,8 +3,6 @@ package com.gamer.data.mpcserver.commands.excel.support;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
-
-import javax.xml.parsers.SAXParserFactory;
 import java.util.Iterator;
 import java.util.List;
 import java.util.TreeMap;
@@ -26,6 +24,7 @@ import org.xml.sax.SAXException;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.DefaultHandler;
 
+import com.gamer.data.gdg.excel.XlsxStreams;
 import com.gamer.data.gdg.excel.XlsxStyles;
 import com.gamer.data.mpcserver.core.McpUtils;
 
@@ -102,15 +101,6 @@ public final class XlsxReader {
             || spanCols >= STREAM_MIN_COL_SPAN || estCells >= STREAM_MIN_CELL_ESTIMATE;
     }
 
-    /**
-     * 从 workbook 流解析 sheet 名称列表（顺序与 Excel 一致）。
-     */
-    private static XMLReader newNamespaceAwareXmlReader() throws Exception {
-        SAXParserFactory factory = SAXParserFactory.newInstance();
-        factory.setNamespaceAware(true);
-        return factory.newSAXParser().getXMLReader();
-    }
-
     public static List<String> readSheetNamesInOrder(File xlsxFile) throws Exception {
         if (xlsxFile == null || !xlsxFile.exists()) {
             throw new IllegalArgumentException("Excel文件不存在");
@@ -122,7 +112,7 @@ public final class XlsxReader {
             XSSFReader reader = new XSSFReader(pkg);
             wbStream = reader.getWorkbookData();
             final List<String> names = new ArrayList<>();
-            XMLReader xmlReader = newNamespaceAwareXmlReader();
+            XMLReader xmlReader = XlsxStreams.newNamespaceAwareXmlReader();
             xmlReader.setContentHandler(new DefaultHandler() {
                 @Override
                 public void startElement(String uri, String localName, String qName, Attributes attributes) {
@@ -212,7 +202,7 @@ public final class XlsxReader {
             return null;
         }
         final String[] holder = new String[1];
-        XMLReader xmlReader = newNamespaceAwareXmlReader();
+        XMLReader xmlReader = XlsxStreams.newNamespaceAwareXmlReader();
         xmlReader.setContentHandler(new DefaultHandler() {
             @Override
             public void startElement(String uri, String localName, String qName, Attributes attributes)
@@ -261,7 +251,7 @@ public final class XlsxReader {
             XSSFReader reader = new XSSFReader(pkg);
             StylesTable styles = XlsxStyles.read(reader);
 
-            sheetStream = openSheetStreamByName(reader, sheetName.trim());
+            sheetStream = XlsxStreams.openSheetStream(reader, sheetName.trim());
             if (sheetStream == null) {
                 throw new IllegalArgumentException("找不到sheet: " + sheetName);
             }
@@ -272,7 +262,7 @@ public final class XlsxReader {
             XSSFSheetXMLHandler sheetHandler =
                 new XSSFSheetXMLHandler(styles, null, sst, handler, dataFormatter, showFormula);
 
-            XMLReader xmlReader = newNamespaceAwareXmlReader();
+            XMLReader xmlReader = XlsxStreams.newNamespaceAwareXmlReader();
             xmlReader.setContentHandler(sheetHandler);
             try {
                 xmlReader.parse(new InputSource(sheetStream));
@@ -300,20 +290,6 @@ public final class XlsxReader {
             t = t.getCause();
         }
         return false;
-    }
-
-    private static InputStream openSheetStreamByName(XSSFReader reader, String targetName) throws Exception {
-        Iterator<InputStream> sheets = reader.getSheetsData();
-        XSSFReader.SheetIterator shIt = (XSSFReader.SheetIterator)sheets;
-        while (shIt.hasNext()) {
-            InputStream stream = shIt.next();
-            String name = shIt.getSheetName();
-            if (name != null && name.equals(targetName)) {
-                return stream;
-            }
-            McpUtils.tryClose(stream);
-        }
-        return null;
     }
 
     /**

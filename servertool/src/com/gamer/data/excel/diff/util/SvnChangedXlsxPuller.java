@@ -1,7 +1,6 @@
 package com.gamer.data.excel.diff.util;
 
 import java.io.BufferedReader;
-import java.io.Closeable;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -15,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 
 import com.gamer.data.excel.shared.ExcelExtensions;
+import com.gamer.data.util.IoUtils;
 
 /**
  * 通过 {@code svn status} 扫描 ConfigurationExcel 下变更 xlsx，复制到 StrategyTool 当前目录。
@@ -290,8 +290,8 @@ public final class SvnChangedXlsxPuller {
             destFile.delete();
             return false;
         } finally {
-            closeQuietlyStream(stdout);
-            closeQuietlyStream(fos);
+            IoUtils.closeQuietly(stdout);
+            IoUtils.closeQuietly(fos);
             destroyQuietly(process);
         }
     }
@@ -325,22 +325,6 @@ public final class SvnChangedXlsxPuller {
     private static void logCatFail(ViewFileCopyUtil.CopyLogger logger, String fileName, String detail) {
         if (logger != null) {
             logger.log("svn cat BASE 失败: " + fileName + " " + detail);
-        }
-    }
-
-    /**
-     * 安静关闭流。
-     *
-     * @param closeable
-     *            可为 null
-     */
-    private static void closeQuietlyStream(Closeable closeable) {
-        if (closeable == null) {
-            return;
-        }
-        try {
-            closeable.close();
-        } catch (Exception ignored) {
         }
     }
 
@@ -477,7 +461,7 @@ public final class SvnChangedXlsxPuller {
             }
             return false;
         } finally {
-            closeQuietly(reader);
+            IoUtils.closeQuietly(reader);
             destroyQuietly(process);
         }
     }
@@ -522,16 +506,6 @@ public final class SvnChangedXlsxPuller {
                 result.failed++;
                 logger.log("复制失败: " + name + " - " + e.getMessage());
             }
-        }
-    }
-
-    private static void closeQuietly(BufferedReader reader) {
-        if (reader == null) {
-            return;
-        }
-        try {
-            reader.close();
-        } catch (Exception ignored) {
         }
     }
 

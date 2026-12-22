@@ -12,10 +12,9 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 
-import com.gamer.data.log.Log;
-import com.gamer.data.excel.ui.ViewEdtUtil;
-import com.gamer.data.ui.ViewUi;
 import com.gamer.data.gdg.progress.GdProgressContext;
+import com.gamer.data.log.Log;
+import com.gamer.data.ui.ViewUi;
 
 /**
  * 后台操作忙碌态：状态文案、进度条、按钮禁用、窗口标题后缀。
@@ -131,7 +130,7 @@ public final class DiffBusyUi {
      *            文案
      */
     public void setStatus(final String statusText) {
-        ViewEdtUtil.run(() -> {
+        ViewUi.edt(() -> {
             if (statusLabel != null) {
                 statusLabel.setText(statusText);
             }
@@ -151,11 +150,11 @@ public final class DiffBusyUi {
     public void setProgress(final int current, final int total, final String itemName) {
         final String statusText =
             total > 0 ? GdProgressContext.formatStatus("读取 Excel", current, total, itemName) : itemName;
-        ViewEdtUtil.run(() -> applyProgressOnEdt(current, total, itemName, statusText));
+        ViewUi.edt(() -> applyProgressOnEdt(current, total, itemName, statusText));
     }
 
     private void setBusy(final boolean busy, final String statusText) {
-        ViewEdtUtil.run(() -> applyBusyOnEdt(busy, statusText));
+        ViewUi.edt(() -> applyBusyOnEdt(busy, statusText));
     }
 
     private void applyBusyOnEdt(boolean busy, String statusText) {

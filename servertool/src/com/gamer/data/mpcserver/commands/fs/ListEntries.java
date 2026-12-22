@@ -6,8 +6,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.commands.CommandHandler;
+import com.gamer.data.mpcserver.core.CommandContext;
 import com.gamer.data.mpcserver.core.CommandResult;
 import com.gamer.data.mpcserver.core.FileSandbox;
 import com.gamer.data.mpcserver.core.McpServiceLog;
@@ -33,9 +33,9 @@ public class ListEntries implements CommandHandler {
     public CommandResult handle(CommandContext ctx, JsonNode params) throws Exception {
         String path = McpUtils.text(params, "path");
         int offset = normalizeNonNegativeInt(McpUtils.intVal(params, "offset"));
-        int limit = normalizePositiveInt(McpUtils.intVal(params, "limit"), DEFAULT_LIMIT, MAX_LIMIT);
+        int limit = McpUtils.normalizePositiveInt(McpUtils.intVal(params, "limit"), DEFAULT_LIMIT, MAX_LIMIT);
         int maxChars =
-            normalizePositiveInt(McpUtils.intVal(params, "maxOutputChars"), DEFAULT_MAX_CHARS, MAX_MAX_CHARS);
+            McpUtils.normalizePositiveInt(McpUtils.intVal(params, "maxOutputChars"), DEFAULT_MAX_CHARS, MAX_MAX_CHARS);
         FileSandbox sbx = ctx.fileSandbox();
         if (sbx == null) {
             throw new IllegalStateException("FileSandbox未初始化");
@@ -85,17 +85,6 @@ public class ListEntries implements CommandHandler {
         McpServiceLog.cmdAndResult(ctx.log(), McpServiceLog.SERVICE_FS,
             "listDirectory path=" + path + " offset=" + offset + " limit=" + limit, out);
         return CommandResult.of(out);
-    }
-
-    private int normalizePositiveInt(Integer val, int def, int max) {
-        int v = val == null ? def : val;
-        if (v <= 0) {
-            v = def;
-        }
-        if (v > max) {
-            v = max;
-        }
-        return v;
     }
 
     private int normalizeNonNegativeInt(Integer val) {

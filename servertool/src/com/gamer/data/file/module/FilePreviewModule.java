@@ -13,8 +13,9 @@ import java.util.List;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 
-import com.gamer.data.ui.ViewUi;
 import com.gamer.data.file.utils.Utils;
+import com.gamer.data.ui.ViewUi;
+import com.gamer.data.util.IoUtils;
 
 /**
  * 文本文件预览 Module：封装读取、分页、元信息和只读文本渲染。
@@ -105,7 +106,7 @@ public final class FilePreviewModule {
     private void appendFileHeader(StringBuilder content) {
         content.append("文件: ").append(file.getAbsolutePath()).append('\n');
         content.append("类型: ").append(fileType.toUpperCase()).append('\n');
-        content.append("大小: ").append(Utils.formatFileSize(file.length())).append('\n');
+        content.append("大小: ").append(IoUtils.formatFileSize(file.length())).append('\n');
         content.append("修改时间: ")
             .append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date(file.lastModified()))).append('\n');
         content.append("行数: ").append(pagedContent.getTotalItems()).append('\n');

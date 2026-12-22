@@ -5,6 +5,10 @@ import java.awt.Component;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,7 +17,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -21,15 +24,17 @@ import javax.swing.table.DefaultTableModel;
 
 import com.gamer.data.excel.ui.ViewHtmlHighlightUtil;
 import com.gamer.data.ui.ViewUi;
-import com.gamer.data.file.utils.Utils;
 
 /**
  * 文件名检索面板：搜索输入、结果表格、防抖扫描、点击分发与全局键盘追加。
  */
 public final class SearchPanel {
 
-    /** 搜索结果表格列定义 */
-    private static final String[] RESULT_COLUMNS = {"名称", "类型", "相对路径"};
+    /** 搜索结果列：名称、相对子目录、大小、最后更新时间 */
+    private static final String[] RESULT_COLUMNS = {"名称", "子目录", "大小", "更新时间"};
+
+    /** 更新时间展示格式 */
+    private static final DateTimeFormatter UPDATED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     /** 最大展示结果数量 */
     private final int maxResults;
@@ -211,7 +216,6 @@ public final class SearchPanel {
         scopeLabel.setText("范围：" + directory.getAbsolutePath());
         searchField.setEnabled(true);
         clearSearch();
-        SwingUtilities.invokeLater(searchField::requestFocusInWindow);
     }
 
     /**
@@ -235,7 +239,8 @@ public final class SearchPanel {
 
         ViewUi.label(scopeLabel);
         ViewUi.compactField(searchField);
-        searchField.setToolTipText("选中目录后可在页面任意位置输入；仅匹配当前目录及子目录中的名称");
+        ViewUi.clearOnEscape(searchField);
+        searchField.setToolTipText("选中目录后可在页面任意位置输入；Esc 清空并回到当前目录");
         searchField.setEnabled(false);
         ViewUi.style(clearButton);
         clearButton.setEnabled(false);
@@ -276,9 +281,10 @@ public final class SearchPanel {
     /** 设置搜索结果表格样式与点击监听。 */
     private void configureResultTable() {
         ViewUi.table(resultTable);
-        resultTable.getColumnModel().getColumn(0).setPreferredWidth(180);
-        resultTable.getColumnModel().getColumn(1).setPreferredWidth(70);
-        resultTable.getColumnModel().getColumn(2).setPreferredWidth(360);
+        resultTable.getColumnModel().getColumn(0).setPreferredWidth(220);
+        resultTable.getColumnModel().getColumn(1).setPreferredWidth(200);
+        resultTable.getColumnModel().getColumn(2).setPreferredWidth(88);
+        resultTable.getColumnModel().getColumn(3).setPreferredWidth(140);
         resultTable.addMouseListener(createResultMouseListener());
     }
 
@@ -333,8 +339,8 @@ public final class SearchPanel {
         clearButton.setEnabled(!query.isEmpty());
         if (query.isEmpty()) {
             searchGeneration++;
-            clearResults();
-            statusLabel.setText(scopeDirectory == null ? "请选择左侧目录后输入名称" : "请输入目录名或文件名");
+            stopSearchTimer();
+            showListing();
             return;
         }
         if (scopeDirectory != null) {
@@ -364,7 +370,7 @@ public final class SearchPanel {
             if (!isCurrentSearch(generation, baseDirectory, query)) {
                 return;
             }
-            applySearchResults(baseDirectory, query, scanResult);
+            applySearchResults(query, scanResult);
         });
     }
 
@@ -376,14 +382,14 @@ public final class SearchPanel {
     }
 
     /** 写入搜索结果表格，并在名称列高亮关键词。 */
-    private void applySearchResults(File baseDirectory, String query, DirSearch.Result scanResult) {
+    private void applySearchResults(String query, DirSearch.Result scanResult) {
         results.clear();
         results.addAll(scanResult.files);
         resultModel.setRowCount(0);
         for (File file : results) {
-            String highlightedName = ViewHtmlHighlightUtil.highlightSubstringRedHtml(file.getName(), query);
-            String type = file.isDirectory() ? "文件夹" : Utils.getFileExtension(file.getName()).toUpperCase();
-            resultModel.addRow(new Object[] {highlightedName, type, getRelativePathForDisplay(baseDirectory, file)});
+            String name = query.isEmpty() ? file.getName()
+                : ViewHtmlHighlightUtil.highlightSubstringRedHtml(file.getName(), query);
+            addFileRow(file, name);
         }
         String suffix = scanResult.limitReached ? "，已达到 " + maxResults + " 条上限，请缩小关键词" : "";
         statusLabel.setText("共 " + results.size() + " 条" + suffix);
@@ -395,8 +401,36 @@ public final class SearchPanel {
         stopSearchTimer();
         clearSearchText();
         clearButton.setEnabled(false);
-        clearResults();
-        statusLabel.setText(scopeDirectory == null ? "请选择左侧目录后输入名称" : "请输入目录名或文件名");
+        showListing();
+    }
+
+    /** 未输入关键词时列出选中目录的直接子项。 */
+    private void showListing() {
+        results.clear();
+        resultModel.setRowCount(0);
+        if (scopeDirectory == null || !scopeDirectory.isDirectory()) {
+            statusLabel.setText("请选择左侧目录后输入名称");
+            return;
+        }
+        File[] children = scopeDirectory.listFiles();
+        if (children == null) {
+            statusLabel.setText("无法读取目录");
+            return;
+        }
+        java.util.Arrays.sort(children, (left, right) -> {
+            if (left.isDirectory() != right.isDirectory()) {
+                return left.isDirectory() ? -1 : 1;
+            }
+            return left.getName().compareToIgnoreCase(right.getName());
+        });
+        int shown = Math.min(children.length, maxResults);
+        for (int i = 0; i < shown; i++) {
+            File file = children[i];
+            results.add(file);
+            addFileRow(file, file.getName());
+        }
+        String suffix = children.length > shown ? "，已达到 " + maxResults + " 条上限" : "";
+        statusLabel.setText("当前目录 " + shown + " 项" + suffix);
     }
 
     /** 停止延迟搜索，避免旧任务在范围切换后触发。 */
@@ -447,13 +481,79 @@ public final class SearchPanel {
         clickTimer.start();
     }
 
-    /** 生成相对搜索根目录的展示路径。 */
-    private String getRelativePathForDisplay(File baseDirectory, File file) {
-        try {
-            return baseDirectory.toPath().toAbsolutePath().normalize()
-                .relativize(file.toPath().toAbsolutePath().normalize()).toString();
-        } catch (Exception e) {
-            return file.getAbsolutePath();
+    /**
+     * 写入一行：名称、子目录、大小、更新时间。
+     * 子目录为相对当前检索目录的路径；就在检索目录下时留空。
+     *
+     * @param file
+     *            文件或目录
+     * @param name
+     *            名称列，搜索时可能带高亮
+     */
+    private void addFileRow(File file, String name) {
+        resultModel.addRow(new Object[] {name, relativeDirectory(file), sizeText(file), timeText(file)});
+    }
+
+    /**
+     * 相对当前检索目录的子目录。
+     * 目录取自身，文件取所在目录。
+     *
+     * @param file
+     *            文件或目录
+     * @return 相对路径；就在检索目录下或无法计算时为空
+     */
+    private String relativeDirectory(File file) {
+        if (scopeDirectory == null) {
+            return "";
         }
+        File located = file.isDirectory() ? file : file.getParentFile();
+        if (located == null) {
+            return "";
+        }
+        Path base = scopeDirectory.toPath().toAbsolutePath().normalize();
+        Path dir = located.toPath().toAbsolutePath().normalize();
+        if (dir.equals(base)) {
+            return "";
+        }
+        try {
+            return base.relativize(dir).toString();
+        } catch (IllegalArgumentException ex) {
+            return "";
+        }
+    }
+
+    /**
+     * 文件大小。目录没有单一大小，留空。
+     *
+     * @param file
+     *            文件或目录
+     * @return 展示文本
+     */
+    private static String sizeText(File file) {
+        if (file.isDirectory()) {
+            return "";
+        }
+        long size = file.length();
+        if (size < 1024) {
+            return size + " B";
+        }
+        if (size < 1024 * 1024) {
+            return (size / 1024) + " KB";
+        }
+        if (size < 1024L * 1024 * 1024) {
+            return String.format("%.1f MB", size / 1024.0 / 1024.0);
+        }
+        return String.format("%.1f GB", size / 1024.0 / 1024.0 / 1024.0);
+    }
+
+    /**
+     * 最后修改时间。
+     *
+     * @param file
+     *            文件或目录
+     * @return yyyy-MM-dd HH:mm
+     */
+    private static String timeText(File file) {
+        return UPDATED.format(Instant.ofEpochMilli(file.lastModified()).atZone(ZoneId.systemDefault()));
     }
 }

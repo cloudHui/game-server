@@ -72,7 +72,7 @@ final class ViewLook {
     }
 
     /**
-     * CMD / 任务共用的日志页签栏；在卡片内，不铺顶栏底色。
+     * CMD / 任务共用的单排日志页签栏，宽度不足时左右滚动。
      *
      * @return 页签
      */
@@ -88,7 +88,8 @@ final class ViewLook {
      * @return 页签
      */
     private static JTabbedPane tabs(boolean header) {
-        JTabbedPane tabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.WRAP_TAB_LAYOUT);
+        JTabbedPane tabs = new JTabbedPane(JTabbedPane.TOP,
+            header ? JTabbedPane.WRAP_TAB_LAYOUT : JTabbedPane.SCROLL_TAB_LAYOUT);
         tabs.setFont(ViewPalette.FONT);
         tabs.setOpaque(true);
         tabs.setBackground(ViewPalette.PAGE);

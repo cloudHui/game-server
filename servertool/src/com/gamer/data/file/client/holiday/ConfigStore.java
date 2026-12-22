@@ -11,7 +11,7 @@ import com.gamer.data.file.config.HolidayConfig;
 /**
  * 节假日判定：只读 {@link HolidayConfig}；当年无配置或日期未列出则周一～五。
  * <p>
- * 远端不自动拉。需要时自行 GET 后把日期写入 {@link HolidayConfig#DEFAULT_JSON_LINES}：
+ * 远端不自动拉。需要时自行 GET 后把日期写入 {@link HolidayConfig}：
  * {@code GET https://timor.tech/api/holiday/year/{year}} ，
  * {@code HttpURLConnection.setRequestMethod("GET")}，超时 5000ms，HTTP 200 且 body 含 {@code "code":0}，
  * 再用 {@link JsonParser#parseApiHolidayBody} 解析（{@code holiday:true} 放假，{@code false} 补班）。
@@ -58,7 +58,7 @@ public final class ConfigStore {
         if (cachedConfig != null) {
             return cachedConfig;
         }
-        List<YearData> parsed = JsonParser.parseConfigJson(HolidayConfig.DEFAULT_JSON);
+        List<YearData> parsed = JsonParser.parseConfigJson();
         if (parsed.isEmpty()) {
             Log.logScheduler("HolidayConfig JSON 解析失败或为空，工作日按周一～五");
         }

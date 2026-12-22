@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.gamer.data.file.utils.SysFiles;
+
 /**
  * 文件系统沙箱：所有文件/目录访问必须限制在 allowedRoots 内。
  *
@@ -23,7 +25,7 @@ public class FileSandbox {
 
     public FileSandbox(File workDir, List<File> allowedRoots) {
         if (workDir == null) {
-            workDir = new File(System.getProperty("user.dir"));
+            workDir = SysFiles.workDir();
         }
         this.workDir = workDir.getAbsoluteFile();
         if (allowedRoots == null || allowedRoots.isEmpty()) {
@@ -241,6 +243,131 @@ public class FileSandbox {
             p = p.substring(0, p.length() - 1);
         }
         return p;
+    }
+
+    /**
+     * @param root 展示根目录
+     * @param child 待展示文件
+     * @return 相对路径，根目录外的文件返回绝对路径；统一使用正斜杠
+     */
+    public static String relativize(File root, File child) {
+        String r = root.getAbsolutePath().replace('\\', '/');
+        String c = child.getAbsolutePath().replace('\\', '/');
+        if (c.startsWith(r)) {
+            String s = c.substring(r.length());
+            if (s.startsWith("/")) {
+                s = s.substring(1);
+            }
+            return s;
+        }
+        return c;
+    }
+
+    /**
+     * @param f 用于遍历去重的文件，可为空
+     * @return 规范路径，无法解析时返回绝对路径，空文件返回空串
+     */
+    public static String safeCanonical(File f) {
+        if (f == null) {
+            return "";
+        }
+        try {
+            return f.getCanonicalPath();
+        } catch (Exception e) {
+            return f.getAbsolutePath();
+        }
+    }
+
+    /**
+     * 匹配 * 和 ?，统一路径分隔符；* 可跨目录。
+     *
+     * @param pattern 通配规则，空值不匹配
+     * @param text 待匹配路径，空值按空串处理
+     * @return 是否匹配
+     */
+    public static boolean wildcardMatch(String pattern, String text) {
+        if (pattern == null) {
+            return false;
+        }
+        if (text == null) {
+            text = "";
+        }
+        // 统一分隔符
+        text = text.replace('\\', '/');
+        pattern = pattern.replace('\\', '/');
+
+        int p = 0;
+        int t = 0;
+        int star = -1;
+        int mark = -1;
+
+        while (t < text.length()) {
+            if (p < pattern.length() && (pattern.charAt(p) == '?' || pattern.charAt(p) == text.charAt(t))) {
+                p++;
+                t++;
+                continue;
+            }
+            if (p < pattern.length() && pattern.charAt(p) == '*') {
+                star = p;
+                p++;
+                mark = t;
+                continue;
+            }
+            if (star != -1) {
+                // 上一次星号多消费一个字符后，重试其后的规则。
+                p = star + 1;
+                mark++;
+                t = mark;
+                continue;
+            }
+            return false;
+        }
+
+        while (p < pattern.length() && pattern.charAt(p) == '*') {
+            p++;
+        }
+        return p == pattern.length();
+    }
+
+    /**
+     * @param rel 相对路径
+     * @param patterns 排除规则，可为空
+     * @return 是否命中任一非空规则
+     */
+    public static boolean matchesAny(String rel, List<String> patterns) {
+        if (patterns == null || patterns.isEmpty()) {
+            return false;
+        }
+        String text = rel == null ? "" : rel;
+        for (String p : patterns) {
+            if (p == null || p.trim().isEmpty()) {
+                continue;
+            }
+            if (wildcardMatch(p, text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @param excludePatterns 逗号分隔的排除规则
+     * @return 去掉首尾空白与空项后的规则
+     */
+    public static List<String> parseExcludePatterns(String excludePatterns) {
+        List<String> out = new ArrayList<>();
+        if (excludePatterns == null || excludePatterns.trim().isEmpty()) {
+            return out;
+        }
+        String[] arr = excludePatterns.split(",");
+        for (String s : arr) {
+            String p = s == null ? null : s.trim();
+            if (p == null || p.isEmpty()) {
+                continue;
+            }
+            out.add(p);
+        }
+        return out;
     }
 }
 

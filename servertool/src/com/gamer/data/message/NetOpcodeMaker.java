@@ -17,6 +17,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.gamer.data.file.utils.SysFiles;
+
 public class NetOpcodeMaker {
     private static final SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS");
     public static final String[] OPCODE_XMLS =
@@ -60,7 +62,7 @@ public class NetOpcodeMaker {
      * 复制 *.java 和 *.xml 文件到指定目录，并删除当前目录下的这些文件
      */
     private static void copyDeleteFile() {
-        File srcDir = new File(System.getProperty("user.dir"));
+        File srcDir = SysFiles.workDir();
         File baseDir = srcDir.getParentFile();
 
         // 定义需要处理的文件类型和目标目录
@@ -209,31 +211,82 @@ public class NetOpcodeMaker {
     }
 
     private static String buildEnumHead(String enumPack, String enumClass) {
-        return "package " + enumPack + ";" + NetOpcode.LINE_SEP + NetOpcode.LINE_SEP
-            + "import com.gamer.core.net.action.ActionEnum;" + NetOpcode.LINE_SEP + NetOpcode.LINE_SEP + "/**"
-            + NetOpcode.LINE_SEP + " * " + enumClass + NetOpcode.LINE_SEP + " * " + NetOpcode.LINE_SEP
-            + " * @author net-opcode" + NetOpcode.LINE_SEP + " * @date " + getDateTime() + NetOpcode.LINE_SEP + " */"
-            + NetOpcode.LINE_SEP + "public enum " + enumClass + " implements ActionEnum" + " {" + NetOpcode.LINE_SEP
-            + NetOpcode.LINE_SEP;
+        return javaHead(enumPack, "import com.gamer.core.net.action.ActionEnum;", enumClass,
+            "public enum " + enumClass + " implements ActionEnum");
     }
 
     private static String buildConstHead(String enumPack, String enumClass) {
-        return "package " + enumPack + ";" + NetOpcode.LINE_SEP + NetOpcode.LINE_SEP + "/**" + NetOpcode.LINE_SEP
-            + " * " + enumClass + NetOpcode.LINE_SEP + " * " + NetOpcode.LINE_SEP + " * @author net-opcode"
-            + NetOpcode.LINE_SEP + " * @date " + getDateTime() + NetOpcode.LINE_SEP + " */" + NetOpcode.LINE_SEP
-            + "public class " + enumClass + " {" + NetOpcode.LINE_SEP + NetOpcode.LINE_SEP;
+        return javaHead(enumPack, null, enumClass, "public class " + enumClass);
     }
 
+    /**
+     * 类文件头。枚举多一行 import，常量和枚举共用同一段类注释。
+     *
+     * @param pack 包名
+     * @param importLine 额外 import，常量传 null
+     * @param typeName 类名或枚举名
+     * @param declaration 类型声明，不含左花括号
+     * @return 文件头
+     */
+    private static String javaHead(String pack, String importLine, String typeName, String declaration) {
+        String sep = NetOpcode.LINE_SEP;
+        StringBuilder head = new StringBuilder();
+        head.append("package ").append(pack).append(';').append(sep).append(sep);
+        if (importLine != null) {
+            head.append(importLine).append(sep).append(sep);
+        }
+        head.append("/**").append(sep);
+        head.append(" * ").append(typeName).append(sep);
+        head.append(" * ").append(sep);
+        head.append(" * @author net-opcode").append(sep);
+        head.append(" * @date ").append(getDateTime()).append(sep);
+        head.append(" */").append(sep);
+        head.append(declaration).append(" {").append(sep).append(sep);
+        return head.toString();
+    }
+
+    /**
+     * 生成一个枚举项。注释与构造参数共用编号和说明，行为名只出现在声明行。
+     *
+     * @param code 行为定义
+     * @return 带注释的枚举行
+     */
     private static String buildEnumField(Opcode code) {
-        String field =
-            code.getName() + "(" + code.getId() + ", \"" + (code.getLabel() == null ? "" : code.getLabel()) + "\")";
-        return "    " + "/** " + field + " */" + NetOpcode.LINE_SEP + "    " + field;
+        String args = idAndLabel(code);
+        return withComment(args, code.getName() + args);
     }
 
+    /**
+     * 生成一个常量。注释与枚举相同，只保留编号和说明。
+     *
+     * @param code 行为定义
+     * @return 带注释的常量行
+     */
     private static String buildConstField(Opcode code) {
-        String field = "public static final int " + code.getName() + " = " + code.getId() + ";\n";
-        return "    " + "/** " + code.getName() + "," + code.getId() + ", " + code.getLabel() + " */"
-            + NetOpcode.LINE_SEP + "    " + field;
+        String declaration = "public static final int " + code.getName() + " = " + code.getId() + ";";
+        return withComment(idAndLabel(code), declaration) + NetOpcode.LINE_SEP;
+    }
+
+    /**
+     * 编号和说明。枚举构造参数与上方注释共用这一段。
+     *
+     * @param code 行为定义
+     * @return 形如 (100116, "进入游戏_方舟资源")
+     */
+    private static String idAndLabel(Opcode code) {
+        String label = code.getLabel() == null ? "" : code.getLabel();
+        return "(" + code.getId() + ", \"" + label + "\")";
+    }
+
+    /**
+     * 上方注释只留编号和说明，行为名留在下一行声明中。
+     *
+     * @param args 编号和说明
+     * @param declaration 下一行声明
+     * @return 注释加声明
+     */
+    private static String withComment(String args, String declaration) {
+        return "    /** " + args + " */" + NetOpcode.LINE_SEP + "    " + declaration;
     }
 
     private static String buildEnumTail(String enumClass) {

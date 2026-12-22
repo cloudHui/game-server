@@ -36,6 +36,8 @@ public final class TaskLogView {
     public String phaseDetail;
     /** 底部「执行」复跑该页签；自定义页读路径/命令框。 */
     Runnable executeAction;
+    /** 当前是否允许再次执行，由任务生命周期控制。 */
+    boolean executeEnabled = true;
 
     TaskLogView(String logKey, TaskTabLabel tabLabel, JLabel statusLabel, JTextArea logArea, JPanel container,
         JTabbedPane tabs) {

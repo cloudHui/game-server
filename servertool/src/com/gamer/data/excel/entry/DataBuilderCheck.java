@@ -4,8 +4,10 @@ import java.io.File;
 
 import javax.swing.JFrame;
 
-import com.gamer.data.excel.framework.BaseCheck;
 import com.gamer.data.excel.browse.ExcelViewer;
+import com.gamer.data.excel.framework.BaseCheck;
+import com.gamer.data.file.utils.SysFiles;
+
 /**
  * 程序侧 CodeTool 入口（默认打开模型代码生成）。
  *
@@ -27,7 +29,7 @@ public class DataBuilderCheck extends BaseCheck {
      */
     @Override
     public void initConfig(String gdPath, String xmlPath, boolean moreDeep) {
-        CURR_DIR = new File(System.getProperty("user.dir"));
+        CURR_DIR = SysFiles.workDir();
         baseDir = CURR_DIR.getParentFile();
         SERVER_PATH = baseDir.getPath();
         if (moreDeep) {

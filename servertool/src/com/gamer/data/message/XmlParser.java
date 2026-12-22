@@ -15,16 +15,18 @@ import org.dom4j.Document;
 import org.dom4j.Element;
 import org.dom4j.io.SAXReader;
 
+import com.gamer.data.file.utils.SysFiles;
+
 public class XmlParser {
     public static String DIR_PATH;
 
     static {
         if (!Util.inVM()) {
-            File baseDir = new File(System.getProperty("user.dir"));
+            File baseDir = SysFiles.workDir();
             baseDir = baseDir.getParentFile().getParentFile();
             DIR_PATH = baseDir.getPath() + "/Common/Tools/Bin/opcode" + File.separator;
         } else {
-            DIR_PATH = System.getProperty("user.dir") + File.separator;
+            DIR_PATH = SysFiles.workDir().getPath() + File.separator;
         }
     }
 
