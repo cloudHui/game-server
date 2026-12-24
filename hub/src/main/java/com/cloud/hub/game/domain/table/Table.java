@@ -1,97 +1,111 @@
 package com.cloud.hub.game.domain.table;
 
-import com.cloud.hub.game.Game;
-import com.cloud.hub.game.domain.cards.Card;
-import com.cloud.hub.game.domain.op.Operate;
-import com.cloud.hub.game.domain.replay.ReplayRecorder;
-import com.cloud.hub.game.domain.state.TableHeartbeatLifecycle;
-import com.cloud.hub.game.domain.state.TableStateHandleManager;
-import com.google.protobuf.ByteString;
-import com.google.protobuf.Message;
-import model.tablemodel.RobotRoomTemplates;
-import model.tablemodel.TableModel;
-import proto.ModelProto;
-import utils.registry.enums.TableState;
-import msg.registor.message.GMsg;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import proto.ConstProto;
-import proto.GameProto;
-import utils.concurrent.realtime.FrameSyncRoom;
-import com.cloud.hub.game.manager.thread.GameThreadPoolManager;
-import utils.trace.TraceContext;
-
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.cloud.hub.framework.metrics.HubMetrics;
+import com.cloud.hub.game.Game;
+import com.cloud.hub.game.domain.op.Operate;
+import com.cloud.hub.game.domain.replay.ReplayRecorder;
+import com.cloud.hub.game.domain.state.TableHeartbeatLifecycle;
+import com.cloud.hub.game.domain.state.TableStateHandleManager;
+import com.google.protobuf.Message;
+
+import model.tablemodel.TableModel;
+import msg.registor.message.GMsg;
+import net.client.Sender;
+import proto.ConstProto;
+import proto.GameProto;
+import proto.ModelProto;
+import utils.concurrent.realtime.FrameSyncRoom;
+import utils.registry.enums.TableState;
+import utils.trace.TraceContext;
 
 /**
  * 棋牌桌子通用聚合根与生命周期基类。
  * <p>
- * <b>核心职责：</b>
- * <ul>
- *   <li>维护桌子标识（tableId）、桌规则模型（tableModel）与创建者信息；</li>
- *   <li>管理玩家进退桌、座位分配（seatUsers）、在线状态与补位陪练机器人；</li>
- *   <li>驱动状态机主循环（tableLoop 与 tick 调度），支持动态调整空闲/对局 tick 间隔；</li>
- *   <li>管理对局多局流转、总结算汇总广播（sendGameResult）与安全异步销毁；</li>
- *   <li>提供纯多态生命周期钩子，消灭外层状态机类型强转分支；</li>
- *   <li>实现 {@link FrameSyncRoom}，可在 DEDICATED 实时竞技模式下无缝挂载 DedicatedGameLoopEngine 驱动。</li>
- * </ul>
+ * 负责维护牌桌标识、玩家座位与准备状态、状态机流转、熔断保护与多态生命周期钩子；
+ * 定时循环调度、陪练机器人补位与 Protobuf 协议拼装已分别下沉至
+ * {@link TableLoopScheduler}、{@link TableRobotSupport} 与
+ * {@link TableProtocolBuilder}。
  *
  * @author cloud
  */
 public abstract class Table implements FrameSyncRoom {
+
+    /** 日志记录器 */
     private static final Logger logger = LoggerFactory.getLogger(Table.class);
-
-    private final long tableId;
-    private final TableModel tableModel;
-    private final ModelProto.RoomRole creator;
-
-    private final Map<Integer, TableUser> users = new ConcurrentHashMap<>();
-    private final Map<Integer, TableUser> seatUsers = new ConcurrentHashMap<>();
-
-    private TableState tableState = TableState.WAITING;
-    private long stateStartTime;
-    /** 连续状态处理异常计数（正常执行成功自动清零） */
-    private int consecutiveErrors;
-
-    private final Operate op;
-    private final Set<Integer> readySet = ConcurrentHashMap.newKeySet();
-    private int currentRound = 1;
-    private final GameResult gameResult;
-    private ReplayRecorder replayRecorder;
-
     /** 连续状态处理异常上限（超过立即熔断解散，防死循环与僵尸桌） */
     private static final int MAX_CONSECUTIVE_ERRORS = 3;
     /** 对局活跃期状态机高频轮询间隔（毫秒） */
-    public static final long LOOP_INTERVAL = 500;
-    private static final long IDLE_LOOP_INTERVAL = 2000;
-    private static final AtomicInteger ROBOT_ID_SEQ = new AtomicInteger(-100000);
+    public static final long LOOP_INTERVAL = TableLoopScheduler.ACTIVE_INTERVAL_MS;
+
+    /** 牌桌全局唯一 ID */
+    private final long tableId;
+    /** 牌桌绑定的玩法配置模板 */
+    private final TableModel tableModel;
+    /** 房主/创建者信息 */
+    private final ModelProto.RoomRole creator;
+    /** 已入桌玩家映射表 <玩家 UserId, TableUser> */
+    private final Map<Integer, TableUser> users = new ConcurrentHashMap<>();
+    /** 座位映射表 <座位号 0..seatNum-1, TableUser> */
+    private final Map<Integer, TableUser> seatUsers = new ConcurrentHashMap<>();
+    /** 已点击准备的玩家 ID 集合 */
+    private final Set<Integer> readySet = ConcurrentHashMap.newKeySet();
+    /** 操作权与可执行操作上下文 */
+    private final Operate op;
+    /** 多局累计战绩结果对象 */
+    private final GameResult gameResult;
+    /** 牌桌主循环调度协作者 */
+    private final TableLoopScheduler loopScheduler;
+    /** 快照单调递增版本号 */
     private final AtomicLong snapshotVersion = new AtomicLong(1);
-    private ScheduledFuture<?> loopFuture;
-    private long currentLoopInterval = IDLE_LOOP_INTERVAL;
-    /**
-     * 本桌运行时托管（补机器人后开启，勿改共享 TableModel）
-     */
+
+    /** 当前牌桌状态机状态 */
+    private TableState tableState = TableState.WAITING;
+    /** 当前状态进入时间戳（毫秒） */
+    private long stateStartTime;
+    /** 连续状态处理异常计数（正常执行成功自动清零） */
+    private int consecutiveErrors;
+    /** 当前进行中的局数（从 1 开始） */
+    private int currentRound = 1;
+    /** 对局回放记录器 */
+    private ReplayRecorder replayRecorder;
+    /** 本桌运行时托管开关（补机器人后开启，不修改共享 TableModel） */
     private boolean runtimeAutoPlay;
+    /** 结束流程防重入标记 */
     private boolean closing;
 
+    /**
+     * 构造牌桌聚合根基类实例。
+     *
+     * @param tableId 牌桌唯一 ID
+     * @param model   房间玩法配置模板
+     * @param creator 创建者角色信息
+     */
     protected Table(long tableId, TableModel model, ModelProto.RoomRole creator) {
         this.tableId = tableId;
         this.creator = creator;
         this.tableModel = model;
         this.op = new Operate(this);
         this.gameResult = createGameResult();
+        this.loopScheduler = new TableLoopScheduler(this);
         this.stateStartTime = System.currentTimeMillis();
         logger.info("创建桌子实例, tableId: {}, type: {}", tableId, model.getType());
     }
 
+    /**
+     * 获取房主用户 ID。
+     *
+     * @return 房主角色 ID，无创建者时返回 0
+     */
     public int getOwnerId() {
         return creator != null ? creator.getRoleId() : 0;
     }
@@ -99,55 +113,82 @@ public abstract class Table implements FrameSyncRoom {
     // ======================== 抽象方法(子类实现) ========================
 
     /**
-     * 玩法类型: 1=麻将, 2=斗地主
+     * 获取玩法类型编号（1=麻将, 2=斗地主等）。
+     *
+     * @return 玩法类型 ID
      */
     public abstract int getGameType();
 
     /**
-     * 发初始牌
+     * 执行本局初始发牌。
      */
     public abstract void dealCards();
 
     /**
-     * 重置游戏上下文(下一局时调用)
+     * 重置玩法专属对局上下文（切换下一局时调用）。
      */
     public abstract void resetGameContext();
 
     /**
-     * 处理玩家操作(多态分发)
+     * 处理玩家业务操作指令（多态分发）。
+     *
+     * @param userId   操作玩家 ID
+     * @param op       操作协议体
+     * @param sender   回包发送器
+     * @param mapId    路由上下文 ID
+     * @param sequence 请求序号
+     * @return 处理结果状态码
      */
-    public abstract int processOp(int userId, GameProto.OpInfo op, net.client.Sender sender, long mapId, int sequence);
+
+    public abstract int processOp(int userId, GameProto.OpInfo op, Sender sender, long mapId, int sequence);
 
     /**
-     * 创建玩法专属的GameResult
+     * 创建玩法专属战绩统计对象。
+     *
+     * @return GameResult 实例
      */
     public abstract GameResult createGameResult();
 
     /**
-     * 同步游戏状态给重连玩家
+     * 向重连玩家同步当前对局状态。
+     *
+     * @param user 重连玩家对象
      */
     public abstract void syncGameState(TableUser user);
 
     /**
-     * 在牌桌串行线程内构建当前玩家可见的只读完整快照。
+     * 在牌桌串行线程内构建指定玩家可见的只读完整快照。
+     *
+     * @param viewer 快照观察者
+     * @return 牌桌完整快照应答包
      */
     public abstract GameProto.AckTableSnapshot buildTableSnapshot(TableUser viewer);
 
     /**
-     * 初始化游戏配置(发牌前调用)
+     * 初始化本局玩法配置（发牌前调用）。
      */
     public abstract void initGameConfig();
 
-    // ======================== 通用方法 ========================
+    /**
+     * 创建玩法专属对局录像记录器。
+     *
+     * @return 回放记录器实例
+     */
+    public abstract ReplayRecorder createReplayRecorder();
 
+    // ======================== 基础属性与状态查询 ========================
+
+    /** @return 牌桌全局唯一 ID */
     public long getTableId() {
         return tableId;
     }
 
+    /** @return 绑定的房间配置模板 */
     public TableModel getTableModel() {
         return tableModel;
     }
 
+    /** @return 创建者信息 */
     public ModelProto.RoomRole getCreator() {
         return creator;
     }
@@ -155,14 +196,14 @@ public abstract class Table implements FrameSyncRoom {
     /**
      * 获取本桌绑定的房间规则配置模板 ID（对应 TableModel.id）。
      *
-     * @return 房间模板配置 ID，若未关联模板则返回 0
+     * @return 房间模板配置 ID，未关联模板时返回 0
      */
     public int getModelId() {
         return tableModel != null ? tableModel.getId() : 0;
     }
 
     /**
-     * 获取房间模板 ID（兼容历史命名与 Proto 协议中的 roomId 字段）。
+     * 获取房间模板 ID（兼容 Proto 协议中的 roomId 字段）。
      *
      * @return 房间模板配置 ID
      */
@@ -170,80 +211,119 @@ public abstract class Table implements FrameSyncRoom {
         return getModelId();
     }
 
+    /** @return 桌内所有玩家映射 */
     public Map<Integer, TableUser> getUsers() {
         return users;
     }
 
+    /** @return 当前状态机状态 */
     public TableState getTableState() {
         return tableState;
     }
 
+    /** @return 当前状态起始时间戳（毫秒） */
     public long getStateStartTime() {
         return stateStartTime;
     }
 
+    /** @return 当前操作上下文 */
     public Operate getOp() {
         return op;
     }
 
+    /** @return 座位玩家映射 */
     public Map<Integer, TableUser> getSeatUsers() {
         return seatUsers;
     }
 
+    /**
+     * 获取指定座位上的玩家。
+     *
+     * @param seat 座位号
+     * @return 对应玩家对象，空座返回 null
+     */
     public TableUser getSeatUser(int seat) {
         return seatUsers.get(seat);
     }
 
+    /**
+     * 计算顺时针下一个座位号。
+     *
+     * @param seat 当前座位号
+     * @return 下一位座位号
+     */
     public int nextSeat(int seat) {
         return ++seat >= tableModel.getSeatNum() ? 0 : seat;
     }
 
+    /**
+     * 获取下一顺位座位上的玩家。
+     *
+     * @param seat 当前座位号
+     * @return 下一位玩家对象
+     */
     public TableUser getNextSeatUser(int seat) {
         return seatUsers.get(nextSeat(seat));
     }
 
+    /** @return 座位是否已全部坐满 */
     public boolean sitFull() {
         return seatUsers.size() >= tableModel.getSeatNum();
     }
 
     /**
-     * 判断是否满足开局条件（默认坐满开局，具体玩法可重写多态定制，如牛牛至少2人准备即可开局）。
+     * 判断是否满足开局条件（默认满座开局，子类可重写如牛牛支持 2 人以上开局）。
+     *
+     * @return true 表示满足开局条件
      */
     public boolean canStartGame() {
         return sitFull();
     }
 
+    /** @return 桌内是否无任何玩家 */
     public boolean isEmpty() {
         return users.isEmpty();
     }
 
+    /** @return 牌桌是否处于对局进行中 */
     public boolean gaming() {
         return tableState != TableState.WAITING && tableState != TableState.TABLE_OVER
                 && tableState != TableState.TABLE_DIS;
     }
 
+    /** @return 桌内是否存在真人玩家 */
     public boolean hasHumanPlayer() {
-        for (TableUser u : users.values()) {
-            if (!u.isRobot())
+        for (TableUser user : users.values()) {
+            if (!user.isRobot()) {
                 return true;
+            }
         }
         return false;
     }
 
+    /** @return 桌内是否存在在线真人玩家 */
     public boolean hasOnlineHumanPlayer() {
-        for (TableUser u : users.values()) {
-            if (!u.isRobot() && u.isOnline())
+        for (TableUser user : users.values()) {
+            if (!user.isRobot() && user.isOnline()) {
                 return true;
+            }
         }
         return false;
     }
 
-    /** 网页心跳超时且没有其他在线真人时，本桌可以安全结束。 */
+    /**
+     * 判断桌内是否仅剩网页心跳已超时的真人玩家，用于安全收尾解散僵尸桌。
+     *
+     * @param now           当前时间戳（毫秒）
+     * @param timeoutMillis 心跳超时阈值（毫秒）
+     * @return true 表示可安全关闭本桌
+     */
     public boolean hasExpiredWebPlayersOnly(long now, long timeoutMillis) {
         boolean expired = false;
         for (TableUser user : users.values()) {
-            if (user.isRobot())
-                continue;
+                if (user.isRobot()) {
+                    continue;
+                }
             if (user.isWebHeartbeatExpired(now, timeoutMillis)) {
                 expired = true;
             } else if (!user.isWebHeartbeatManaged() || user.isOnline()) {
@@ -253,45 +333,51 @@ public abstract class Table implements FrameSyncRoom {
         return expired;
     }
 
-    /** 原子标记桌子进入结束流程，避免相邻 tick 重复发送总结算。 */
+    /**
+     * 原子标记桌子进入结束流程，避免相邻 tick 重复发送总结算。
+     *
+     * @return 首次进入关闭流程返回 true，已关闭返回 false
+     */
     public boolean beginClosing() {
-        if (closing)
-            return false;
+            if (closing) {
+                return false;
+            }
         closing = true;
         return true;
     }
 
+    /** @return 当前桌内是否全为机器人 */
     public boolean isAllRobot() {
-        if (users.isEmpty())
+        if (users.isEmpty()) {
             return false;
-        for (TableUser u : users.values()) {
-            if (!u.isRobot())
+        }
+        for (TableUser user : users.values()) {
+            if (!user.isRobot()) {
                 return false;
+            }
         }
         return true;
     }
 
+    /** @return 是否开启了超时代打/托管 */
     public boolean isAutoPlayEnabled() {
         return runtimeAutoPlay || tableModel.getAutoPlay() != 0;
     }
 
     /**
+     * 开启本桌运行时托管标记（供机器人补位协作者调用）。
+     */
+    void enableRuntimeAutoPlay() {
+        this.runtimeAutoPlay = true;
+    }
+
+    // ======================== 机器人与协议辅助委托 ========================
+
+    /**
      * 补齐空位为机器人；成功补位后打开本桌托管以便超时代打。
      */
     public void fillRobotSeats() {
-        int added = 0;
-        while (!sitFull()) {
-            if (seatOneRobot() == 0) {
-                break;
-            }
-            added++;
-        }
-        if (added > 0) {
-            runtimeAutoPlay = true;
-            logger.info("桌子补机器人完成, tableId: {}, added: {}, seats: {}/{}",
-                    tableId, added, seatUsers.size(), tableModel.getSeatNum());
-            notifySeatPlayers();
-        }
+        TableRobotSupport.fillRobotSeats(this);
     }
 
     /**
@@ -300,61 +386,16 @@ public abstract class Table implements FrameSyncRoom {
      * @return 添加成功返回 true，座位已满或已开局返回 false
      */
     public boolean addOneRobot() {
-        // 仅允许首局开局前补位，防止牛牛等非满座开局玩法在中途或局间塞入 0 手牌机器人破坏结算
-        if (sitFull() || gaming() || currentRound > 1) {
-            return false;
-        }
-        int botId = seatOneRobot();
-        if (botId == 0) {
-            return false;
-        }
-        runtimeAutoPlay = true;
-        logger.info("手动添加机器人入座, tableId: {}, botId: {}, seated: {}/{}",
-                tableId, botId, seatUsers.size(), tableModel.getSeatNum());
-        notifySeatPlayers();
-        return true;
+        return TableRobotSupport.addOneRobot(this);
     }
 
     /**
-     * 生成单个负向 ID 机器人并执行入座与自动准备。
+     * 判断是否为机器人房（允许机器人快速补位开局）。
      *
-     * @return 成功入座返回负向机器人 ID，失败返回 0
-     */
-    private int seatOneRobot() {
-        int botId = ROBOT_ID_SEQ.decrementAndGet();
-        if (botId >= 0) {
-            ROBOT_ID_SEQ.set(-100000);
-            botId = ROBOT_ID_SEQ.decrementAndGet();
-        }
-        TableUser bot = new TableUser(botId, "", randomBotName(), 0);
-        bot.setRobot(true);
-        int result = addUser(bot);
-        if (result != ConstProto.Result.SUCCESS_VALUE) {
-            logger.warn("补机器人失败, tableId: {}, result: {}", tableId, result);
-            return 0;
-        }
-        addReady(botId);
-        return botId;
-    }
-
-    /**
-     * 机器人昵称只使用随机英文字母，固定十位且不暴露机器人身份。
-     */
-    private static String randomBotName() {
-        String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-        StringBuilder name = new StringBuilder(10);
-        for (int i = 0; i < 10; i++) {
-            name.append(alphabet.charAt(ThreadLocalRandom.current().nextInt(alphabet.length())));
-        }
-        return name.toString();
-    }
-
-    /**
-     * 机器人模板允许全机器人桌开局；普通桌仍保持原有保护逻辑。
+     * @return true 表示机器人房
      */
     public boolean isRobotRoom() {
-        return RobotRoomTemplates.isRobotRoom(getRoomId())
-                || (creator != null && creator.getRoleId() < 0);
+        return TableRobotSupport.isRobotRoom(this);
     }
 
     /**
@@ -363,57 +404,65 @@ public abstract class Table implements FrameSyncRoom {
      * @return 入桌应答协议包
      */
     public GameProto.AckEnterTable buildEnterTableAck() {
-        GameProto.AckEnterTable.Builder response = GameProto.AckEnterTable.newBuilder()
-                .setTableInfo(buildTableInfo());
-        for (TableUser tableUser : users.values()) {
-            response.addPlayers(GameProto.Player.newBuilder()
-                    .setPosition(tableUser.getSeated())
-                    .setRoleId(tableUser.getUserId())
-                    .setNickName(ByteString.copyFromUtf8(
-                            tableUser.getNick() == null ? "" : tableUser.getNick()))
-                    .setAvatar(ByteString.copyFromUtf8(
-                            tableUser.getHead() == null ? "" : tableUser.getHead()))
-                    .build());
-        }
-        return response.build();
+        return TableProtocolBuilder.buildEnterTableAck(this);
     }
 
     /**
-     * 推送当前座位名单（补机器人后刷新前端显示）。
+     * 向在座玩家广播最新座位名单（补机器人后刷新前端显示）。
      */
     public void notifySeatPlayers() {
         sendTableMessage(buildEnterTableAck(), GMsg.ACK_ENTER_TABLE_MSG);
     }
 
-    /** 构建所有入桌、离桌和座位推送共用的桌信息。 */
+    /**
+     * 构建所有入桌、离桌和座位推送共用的桌信息。
+     *
+     * @return 牌桌基础元信息
+     */
     public GameProto.TableInfo buildTableInfo() {
-        return GameProto.TableInfo.newBuilder()
-                .setTableId(tableId).setRoomId(getRoomId())
-                .setCurrentRound(currentRound).setTotalRounds(tableModel.getTotalRounds())
-                .build();
+        return TableProtocolBuilder.buildTableInfo(this);
     }
 
-    /** 构建带局数信息的统一状态通知，供开局、重连和解散链路复用。 */
+    /**
+     * 构建带局数信息的统一状态通知，供开局、重连和解散链路复用。
+     *
+     * @param state    状态编号
+     * @param start    状态起始时间戳（毫秒）
+     * @param duration 状态持续时长（秒）
+     * @return 状态通知协议包
+     */
     public GameProto.NotTableState buildStateNotification(int state, long start, int duration) {
-        return GameProto.NotTableState.newBuilder()
-                .setState(state).setStateStart(start).setStateDuration(duration)
-                .setCurrentRound(currentRound).setTotalRounds(tableModel.getTotalRounds())
-                .build();
+        return TableProtocolBuilder.buildStateNotification(this, state, start, duration);
     }
 
-    // ======================== 状态转换 ========================
+    // ======================== 状态转换与异常熔断 ========================
 
+    /**
+     * 切换到指定目标状态。
+     *
+     * @param next 目标状态
+     */
     public void upNextState(TableState next) {
         upNextStateWithTime(next, System.currentTimeMillis());
     }
 
+    /**
+     * 切换到当前状态枚举定义的默认下一个状态。
+     */
     public void upNextState() {
         upNextStateWithTime(tableState.getNext(), System.currentTimeMillis());
     }
 
+    /**
+     * 使用显式时间戳切换牌桌状态并刷新快照版本与轮询频率。
+     *
+     * @param next 目标状态
+     * @param now  状态切换时间戳（毫秒）
+     */
     public void upNextStateWithTime(TableState next, long now) {
-        if (next == null)
-            next = tableState.getNext();
+            if (next == null) {
+                next = tableState.getNext();
+            }
         if (next == null) {
             logger.error("table:{} stat:{} update to nextState:null error", tableId, tableState);
             return;
@@ -422,21 +471,11 @@ public abstract class Table implements FrameSyncRoom {
         tableState = next;
         stateStartTime = now;
         snapshotVersion.incrementAndGet();
-        adjustLoopInterval(next);
-    }
-
-    private void adjustLoopInterval(TableState state) {
-        if (state == TableState.TABLE_DIS)
-            return;
-        if (state == TableState.WAITING || state == TableState.ROUND_OVER || state == TableState.TABLE_OVER) {
-            setLoopInterval(IDLE_LOOP_INTERVAL);
-        } else {
-            setLoopInterval(LOOP_INTERVAL);
-        }
+        loopScheduler.adjustForState(next);
     }
 
     /**
-     * 连续状态处理异常累加，达到上限后触发熔断解散（防不可逆死循环）
+     * 连续状态处理异常累加，达到上限后触发熔断解散以防僵尸桌死循环。
      */
     public void addErrorTime() {
         if (++consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
@@ -446,42 +485,46 @@ public abstract class Table implements FrameSyncRoom {
             logger.error("桌子连续发生 {} 次状态处理异常，触发熔断解散! tableId: {}, state: {}",
                     consecutiveErrors, tableId, tableState);
             if (Game.getInstance().getTableManager() != null) {
-            Game.getInstance().getTableManager().removeTableAsync(tableId);
+                Game.getInstance().getTableManager().removeTableAsync(tableId);
+            }
         }
-        }
+
     }
 
     /**
-     * 状态正常执行成功，重置连续异常计数
+     * 状态正常执行成功后清零连续异常计数。
      */
     public void resetErrorTime() {
         this.consecutiveErrors = 0;
     }
 
-    // ======================== 定时器 ========================
+    // ======================== 串行执行与循环调度 ========================
 
     /**
-     * 将桌子内状态任务投递到桌串行队列（物理线程可与其他桌共享）。
+     * 将桌子内状态任务投递到桌串行队列。
+     *
+     * @param task 待执行任务
+     * @return 异步执行凭据
      */
     public CompletableFuture<Void> execute(Runnable task) {
         return Game.getInstance().getThreadPoolManager().submitTable(tableId, task);
     }
 
     /**
-     * 将带有返回值的计算任务投递到桌串行队列。
+     * 将带返回值的计算任务投递到桌串行队列。
      *
      * @param <T>      返回值类型
-     * @param supplier 具有返回值的计算逻辑
-     * @return 异步执行凭据
+     * @param supplier 计算逻辑
+     * @return 异步结果凭据
      */
     public <T> CompletableFuture<T> execute(Supplier<T> supplier) {
         return Game.getInstance().getThreadPoolManager().submitTable(tableId, supplier);
     }
 
     /**
-     * 将任务投递到桌串行队列，并内置操作名异常切面日志，避免调用方重复手写 .exceptionally。
+     * 将任务投递到桌串行队列，并内置异常日志兜底。
      *
-     * @param actionName 业务动作名称（用于排错定位）
+     * @param actionName 业务动作名称
      * @param task       待执行任务
      * @return 异步执行凭据
      */
@@ -503,73 +546,45 @@ public abstract class Table implements FrameSyncRoom {
         this.tableLoop();
     }
 
+    /**
+     * 启动牌桌主循环。
+     */
     public void start() {
-        try {
-            GameThreadPoolManager poolMgr = Game.getInstance().getThreadPoolManager();
-            if (poolMgr != null && poolMgr.getThreadModelMode() == GameThreadPoolManager.ThreadModelMode.DEDICATED) {
-                poolMgr.getDedicatedGameLoopEngine().registerRoom(this);
-                logger.info("启动实时专用引擎桌子循环(Mode 3 DEDICATED), tableId: {}", tableId);
-                return;
-            }
-
-            if (loopFuture != null && !loopFuture.isCancelled())
-                return;
-            loopFuture = Game.getInstance().getThreadPoolManager().scheduleTable(
-                    tableId, this::tableLoop, 1000, IDLE_LOOP_INTERVAL);
-            currentLoopInterval = IDLE_LOOP_INTERVAL;
-            logger.info("启动桌子逻辑循环, tableId: {}", tableId);
-        } catch (Exception e) {
-            logger.error("启动桌子逻辑循环失败, tableId: {}", tableId, e);
-        }
+        loopScheduler.start();
     }
 
     /**
-     * 停止桌子循环，避免删桌后仍触发 Waiting
+     * 停止牌桌主循环，避免删桌后继续触发状态回调。
      */
     public void stop() {
-        try {
-            GameThreadPoolManager poolMgr = Game.getInstance().getThreadPoolManager();
-            if (poolMgr != null && poolMgr.getThreadModelMode() == GameThreadPoolManager.ThreadModelMode.DEDICATED) {
-                poolMgr.getDedicatedGameLoopEngine().unregisterRoom(this);
-                logger.info("停止实时专用引擎桌子循环(Mode 3 DEDICATED), tableId: {}", tableId);
-            }
-            if (loopFuture != null) {
-                Game.getInstance().getThreadPoolManager().cancelTableSchedule(loopFuture);
-                loopFuture = null;
-                logger.info("停止桌子逻辑循环, tableId: {}", tableId);
-            }
-        } catch (Exception e) {
-            logger.error("停止桌子逻辑循环失败, tableId: {}", tableId, e);
-        }
+        loopScheduler.stop();
     }
 
+    /**
+     * 动态调整牌桌主循环间隔。
+     *
+     * @param intervalMs 调度间隔（毫秒）
+     */
     public void setLoopInterval(long intervalMs) {
-        if (currentLoopInterval == intervalMs)
-            return;
-        try {
-            if (loopFuture != null) {
-                Game.getInstance().getThreadPoolManager().cancelTableSchedule(loopFuture);
-            }
-            loopFuture = Game.getInstance().getThreadPoolManager().scheduleTable(
-                    tableId, this::tableLoop, 0, intervalMs);
-            currentLoopInterval = intervalMs;
-        } catch (Exception e) {
-            logger.error("调整循环间隔失败, tableId: {}", tableId, e);
-        }
+        loopScheduler.setInterval(intervalMs);
     }
 
+    /**
+     * 执行单次牌桌状态机主循环。
+     */
     public void tableLoop() {
         if (closing) {
             return;
         }
         try {
             TraceContext.setTableId(tableId);
-            com.cloud.hub.framework.metrics.HubMetrics metrics = com.cloud.hub.framework.metrics.HubMetrics.getInstance();
+            HubMetrics metrics = HubMetrics.getInstance();
             if (metrics != null) {
                 metrics.recordTableLoop();
             }
-            if (TableHeartbeatLifecycle.closeExpiredRobotRoom(this))
-                return;
+                if (TableHeartbeatLifecycle.closeExpiredRobotRoom(this)) {
+                    return;
+                }
             TableStateHandleManager.handle(this);
         } catch (Exception e) {
             logger.error("桌子循环执行异常, tableId: {}", tableId, e);
@@ -577,60 +592,68 @@ public abstract class Table implements FrameSyncRoom {
     }
 
     /**
-     * 在本桌线程生成大厅需要的只读快照，避免并发读取座位状态。
+     * 在本桌线程异步生成大厅需要的只读快照，避免并发读取座位状态。
+     *
+     * @return 房间牌桌信息快照 Future
      */
     public CompletableFuture<ModelProto.RoomTableInfo> getRoomTableInfoAsync() {
-        return execute(this::buildRoomTableInfo);
+        return execute(() -> TableProtocolBuilder.buildRoomTableInfo(this));
     }
 
-    private ModelProto.RoomTableInfo buildRoomTableInfo() {
-        ModelProto.RoomTableInfo.Builder builder = ModelProto.RoomTableInfo.newBuilder()
-                .setTableId(tableId).setRoomId(getRoomId()).setOwnerId(getOwnerId())
-                .setCreatorId(getOwnerId()).setGameType(getGameType());
-        for (TableUser user : seatUsers.values()) {
-            if (user == null)
-                continue;
-            builder.addTableRoles(ModelProto.RoomRole.newBuilder().setRoleId(user.getUserId())
-                    .setNickName(com.google.protobuf.ByteString.copyFromUtf8(user.getNick())).build());
-        }
-        return builder.build();
-    }
+    // ======================== 玩家入退桌管理 ========================
 
-    // ======================== 玩家管理 ========================
-
+    /**
+     * 获取已有桌内玩家或构造尚未入座的临时玩家实例。
+     *
+     * @param userId 玩家 ID
+     * @param gateId 网关 ID
+     * @param req    入桌请求协议
+     * @return TableUser 实例
+     */
     public TableUser getUser(int userId, int gateId, GameProto.ReqEnterTable req) {
         TableUser tableUser = users.get(userId);
         if (tableUser == null) {
-            // 先不写入 users：避免 addUser 前 sitFull 被预占导致第三人 TABLE_FULL
+            // 先不写入 users，避免 addUser 前 sitFull 被预占导致正常玩家误判 TABLE_FULL
             tableUser = new TableUser(userId, req.getHead().toStringUtf8(), req.getNick().toStringUtf8(), gateId);
         }
         return tableUser;
     }
 
+    /**
+     * 将玩家加入牌桌并分配空余座位。
+     *
+     * @param user 玩家对象
+     * @return 结果状态码（ConstProto.Result）
+     */
     public int addUser(TableUser user) {
         try {
-            if (user == null)
+            if (user == null) {
                 return ConstProto.Result.ROLE_NULL_VALUE;
+            }
             int prevSeat = user.getSeated();
             if (prevSeat >= 0 && seatUsers.get(prevSeat) == user) {
                 users.put(user.getUserId(), user);
                 return ConstProto.Result.SUCCESS_VALUE;
             }
-            if (prevSeat >= 0)
+            if (prevSeat >= 0) {
                 user.setSeated(-1);
-            if (sitFull())
+            }
+            if (sitFull()) {
                 return ConstProto.Result.TABLE_FULL_VALUE;
-            if (isEmpty())
+            }
+            if (isEmpty()) {
                 start();
+            }
             int seat = occupySeat(user);
-            if (seat == -1)
+            if (seat == -1) {
                 return ConstProto.Result.TABLE_FULL_VALUE;
+            }
             users.put(user.getUserId(), user);
             logger.info("玩家加入桌子, userId: {}, tableId: {} seat:{}", user.getUserId(), tableId, seat);
-            // 机器人模板的体验是进入即开局：第一个真人入座后立即补齐其余席位。
-            // 递归补位时跳过机器人自身，避免重复触发。
-            if (!user.isRobot() && isRobotRoom())
+            // 机器人模板体验为进入即开局：首个真人入座后立即补齐空位，机器人自身跳过避免递归
+            if (!user.isRobot() && isRobotRoom()) {
                 fillRobotSeats();
+            }
             return ConstProto.Result.SUCCESS_VALUE;
         } catch (Exception e) {
             logger.error("添加玩家到桌子失败, userId: {}, tableId: {}", user.getUserId(), tableId, e);
@@ -638,6 +661,12 @@ public abstract class Table implements FrameSyncRoom {
         }
     }
 
+    /**
+     * 为玩家查找并占用最小编号的空闲座位。
+     *
+     * @param user 玩家对象
+     * @return 分配到的座位号，满座返回 -1
+     */
     private int occupySeat(TableUser user) {
         for (int index = 0; index < tableModel.getSeatNum(); index++) {
             if (!seatUsers.containsKey(index)) {
@@ -649,14 +678,21 @@ public abstract class Table implements FrameSyncRoom {
         return -1;
     }
 
+    /**
+     * 将玩家从牌桌与座位映射中安全移除。
+     *
+     * @param user 离开的玩家对象
+     */
     public void removeUser(TableUser user) {
         try {
-            if (user == null)
-                return;
+                if (user == null) {
+                    return;
+                }
             users.remove(user.getUserId());
             int seat = user.getSeated();
-            if (seat >= 0)
-                seatUsers.remove(seat);
+                if (seat >= 0) {
+                    seatUsers.remove(seat);
+                }
             user.removeTable(tableId);
             user.setSeated(-1);
             logger.info("玩家离开桌子, userId: {}, tableId: {}", user.getUserId(), tableId);
@@ -665,8 +701,14 @@ public abstract class Table implements FrameSyncRoom {
         }
     }
 
-    // ======================== 消息发送 ========================
+    // ======================== 消息广播与多局流转 ========================
 
+    /**
+     * 向全桌已就座玩家广播 Protobuf 协议消息。
+     *
+     * @param message   协议体
+     * @param messageId 消息号
+     */
     public void sendTableMessage(Message message, int messageId) {
         for (Map.Entry<Integer, TableUser> entry : seatUsers.entrySet()) {
             entry.getValue().sendRoleMessage(message, messageId, tableId);
@@ -674,29 +716,41 @@ public abstract class Table implements FrameSyncRoom {
         logger.info("sendTableMessage:{} message:{}", tableId, message.toString());
     }
 
+    /**
+     * 向全桌已就座玩家广播原始字节负载。
+     *
+     * @param messageId 消息号
+     * @param payload   已编码字节数组
+     */
     public void sendTableMessageRaw(int messageId, byte[] payload) {
         for (Map.Entry<Integer, TableUser> entry : seatUsers.entrySet()) {
             entry.getValue().sendRoleMessageBytes(messageId, payload, tableId);
         }
     }
 
-    // ======================== 多局 ========================
-
+    /** 清空准备集合 */
     public void clearReadySet() {
         readySet.clear();
     }
 
+    /**
+     * 标记指定玩家为已准备状态。
+     *
+     * @param userId 玩家 ID
+     */
     public void addReady(int userId) {
         readySet.add(userId);
     }
 
+    /** @return 是否达到满座准备人数 */
     public boolean allReady() {
         return readySet.size() >= tableModel.getSeatNum();
     }
 
     /**
-     * 判断当前已就座的所有玩家是否均已点击准备。
-     * <p>陪练机器人默认就绪，仅强制校验在座真人玩家。</p>
+     * 判断当前所有在座真人玩家是否均已点击准备（机器人默认视为就绪）。
+     *
+     * @return true 表示全部在座真人均已准备
      */
     public boolean isAllSeatedReady() {
         if (seatUsers.isEmpty()) {
@@ -710,74 +764,49 @@ public abstract class Table implements FrameSyncRoom {
         return true;
     }
 
+    /** @return 已准备玩家数量 */
     public int getReadyCount() {
         return readySet.size();
     }
 
+    /**
+     * 重置牌桌上下文以进入下一小局。
+     */
     public void resetForNextRound() {
         readySet.clear();
         currentRound++;
         op.reset();
-        for (TableUser user : seatUsers.values())
-            user.getCards().clear();
-        resetGameContext(); // 子类实现: 重置MJ/DDZ上下文
+            for (TableUser user : seatUsers.values()) {
+                user.getCards().clear();
+            }
+        resetGameContext();
         tableState = TableState.WAITING;
         stateStartTime = System.currentTimeMillis();
         logger.info("牌桌重置准备下一局, tableId: {}, round: {}", tableId, currentRound);
     }
 
+    /** @return 当前局数 */
     public int getCurrentRound() {
         return currentRound;
     }
 
+    /** @return 累计战绩结果对象 */
     public GameResult getGameResult() {
         return gameResult;
     }
 
     /**
-     * 发送对局总结算通知（多局汇总）。
-     * <p>
-     * <b>多态化支持：</b>
-     * 消除各玩法结算类中重复书写的多局总结算构建与广播逻辑。
-     * 所有玩法共用 {@link GameResult} 模型与 {@link GameProto.NotGameResult} 协议格式；
-     * 如个别特殊棋牌未来需要定制总结算广播格式，可直接在子类重写本方法。
+     * 广播多局汇总总结算通知，特殊玩法可在子类重写定制格式。
      */
     public void sendGameResult() {
         if (gameResult == null) {
             return;
         }
-        int seatNum = tableModel.getSeatNum();
-        GameProto.NotGameResult.Builder builder = GameProto.NotGameResult.newBuilder()
-                .setTotalRounds(gameResult.getTotalRounds())
-                .setCompletedRounds(gameResult.getCompletedRounds());
-
-        for (int i = 0; i < seatNum; i++) {
-            builder.addTotalScores(GameProto.SeatScore.newBuilder()
-                    .setSeat(i).setScore(gameResult.getTotalScore(i)).build());
-        }
-
-        for (GameResult.RoundEntry entry : gameResult.getRoundEntries()) {
-            GameProto.RoundSummary.Builder summary = GameProto.RoundSummary.newBuilder()
-                    .setRound(entry.getRound())
-                    .setWinnerSeat(entry.getWinnerSeat())
-                    .setFan(entry.getScore())
-                    .setWinType(ByteString.copyFromUtf8(entry.getWinType() == null ? "" : entry.getWinType()));
-            for (int i = 0; i < seatNum; i++) {
-                summary.addSeatScores(GameProto.SeatScore.newBuilder()
-                        .setSeat(i).setScore(entry.getScores()[i]).build());
-            }
-            builder.addRounds(summary.build());
-        }
-
-        sendTableMessage(builder.build(), GMsg.NOT_GAME_RESULT);
+        sendTableMessage(TableProtocolBuilder.buildGameResult(this), GMsg.NOT_GAME_RESULT);
     }
 
     /**
-     * 发送多局总结算（若当前为多局房间）并异步销毁移除牌桌。
-     * <p>
-     * <b>职责说明：</b>
-     * 牌局生命周期终结（对局结束、中途离桌解散、心跳超时解散等）时的统一收尾入口，
-     * 直接由桌子聚合根承载，避免外部冗余嵌套与单方法工具类。
+     * 发送多局总结算（若为多局房）并异步销毁移除牌桌。
      */
     public void dismissAndSettle() {
         if (isMultiRound()) {
@@ -788,67 +817,60 @@ public abstract class Table implements FrameSyncRoom {
         }
     }
 
+    /**
+     * 创建已填充公共字段的重连快照构建器供子类补充玩法专属数据。
+     *
+     * @param viewer 当前快照观察者
+     * @return 快照协议 Builder
+     */
     protected GameProto.AckTableSnapshot.Builder newSnapshotBuilder(TableUser viewer) {
-        GameProto.AckTableSnapshot.Builder b = GameProto.AckTableSnapshot.newBuilder()
-                .setTableId(tableId).setGameType(getGameType())
-                .setVersion(snapshotVersion.get()).setRound(currentRound)
-                .setState(tableState.getId()).setStateStart(stateStartTime)
-                .setStateDuration(tableState.getOverTime()).setOpSeat(op.getCurrOpSeat());
-        Set<GameProto.OpInfo> choices = op.getSeatOps(viewer.getSeated());
-        if (choices != null)
-            b.addAllChoices(choices);
-        for (TableUser u : seatUsers.values()) {
-            GameProto.SnapshotPlayer.Builder p = GameProto.SnapshotPlayer.newBuilder()
-                    .setRoleId(u.getUserId()).setSeat(u.getSeated())
-                    .setNick(com.google.protobuf.ByteString.copyFromUtf8(
-                            u.getNick() == null ? "" : u.getNick()))
-                    .setOnline(u.isOnline()).setCardCount(u.getCards().size())
-                    .setTotalScore(gameResult.getTotalScore(u.getSeated()));
-            if (u == viewer) {
-                for (Card card : u.getCards())
-                    p.addCards(card.getId());
-            }
-            b.addPlayers(p);
-        }
-        return b;
+        return TableProtocolBuilder.newSnapshotBuilder(this, viewer, snapshotVersion.get());
     }
 
+    /** @return 当前是否为最后一局 */
     public boolean isLastRound() {
         return currentRound >= tableModel.getTotalRounds();
     }
 
+    /** @return 是否为多局模式房间 */
     public boolean isMultiRound() {
         return tableModel.getTotalRounds() > 1;
     }
 
+    /** @return 对局回放记录器 */
     public ReplayRecorder getReplayRecorder() {
         return replayRecorder;
     }
 
+    /**
+     * 设置本局回放记录器。
+     *
+     * @param replayRecorder 回放记录器实例
+     */
     public void setReplayRecorder(ReplayRecorder replayRecorder) {
         this.replayRecorder = replayRecorder;
     }
 
-    public abstract ReplayRecorder createReplayRecorder();
-
     // ======================== 状态机多态钩子（各游戏玩法特化重写） ========================
 
-    /** 抢地主/叫分阶段通知，默认空实现 */
+    /**
+     * 抢地主/叫分阶段通知钩子。
+     *
+     * @return true 表示已由子类接管处理
+     */
     public boolean onRobTiming() {
         return false;
     }
 
     /**
-     * 叫分/抢庄阶段每 tick 检查。
-     * <p>
-     * 检查当前操作者是否为机器人且达到延迟时限，若超时则自动触发 {@link #onRobOverTime()}。
+     * 叫分/抢庄阶段每 tick 检查，若当前为机器人且超过拟人延迟则触发超时自动决策。
      *
-     * @return true 表示已被机器人逻辑处理，外层状态无需再执行通用超时逻辑
+     * @return true 表示已由机器人逻辑处理
      */
     public boolean onIdleRobHandle() {
         int seat = op.getCurrOpSeat();
-        TableUser u = getSeatUser(seat);
-        if (u != null && u.isRobot()
+        TableUser user = getSeatUser(seat);
+        if (user != null && user.isRobot()
                 && System.currentTimeMillis() >= stateStartTime + RobotOperationDelay.randomMillis()) {
             onRobOverTime();
             return true;
@@ -856,18 +878,14 @@ public abstract class Table implements FrameSyncRoom {
         return false;
     }
 
-    /**
-     * 叫分/抢庄操作超时回调。
-     * <p>
-     * 子类重写以实现具体的超时自动叫分/弃权/不叫逻辑（如斗地主、拖拉机亮主超时）。
-     */
+    /** 叫分/抢庄操作超时回调 */
     public void onRobOverTime() {
     }
 
     /**
      * 出牌阶段定时通知钩子。
      *
-     * @return true 表示本 tick 已处理，false 走通用流程
+     * @return true 表示本 tick 已处理
      */
     public boolean onCardTiming() {
         return false;
@@ -876,7 +894,7 @@ public abstract class Table implements FrameSyncRoom {
     /**
      * 出牌阶段机器人操作延迟毫秒数。
      *
-     * @return 机器人出牌延迟时间（毫秒）
+     * @return 机器人出牌延迟（毫秒）
      */
     public long getRobotCardDelay() {
         return RobotOperationDelay.randomMillis();
@@ -884,11 +902,8 @@ public abstract class Table implements FrameSyncRoom {
 
     /**
      * 开局动画/发牌阶段定时处理钩子。
-     * <p>
-     * 供特殊玩法（如拖拉机动画倒计时与逐张发牌逻辑）定制，避免外层 Handle 中硬编码
-     * {@code table instanceof TractorTable}。
      *
-     * @return true 表示已被玩法子类接管处理，false 走默认状态流转
+     * @return true 表示已由玩法子类接管
      */
     public boolean onStartAniTiming() {
         return false;
@@ -896,57 +911,45 @@ public abstract class Table implements FrameSyncRoom {
 
     /**
      * 亮牌/扣底阶段每 tick 处理钩子。
-     * <p>
-     * 供有扣底玩法的桌子（如拖拉机庄家扣底时限检测）多态定制，避免外层 Handle 散落业务类型判断。
      *
-     * @return true 表示已拦截处理，false 表示走通用状态流转
+     * @return true 表示已拦截处理
      */
     public boolean onIdleShowCardHandle() {
         return false;
     }
 
-    /**
-     * 亮牌/扣底阶段超时处理钩子。
-     * <p>
-     * 默认直接流转到出牌阶段；子类可重写以实现自动扣底逻辑。
-     */
+    /** 亮牌/扣底阶段超时处理钩子 */
     public void onIdleShowCardOverTime() {
         upNextState(TableState.CARD);
     }
 
     /**
-     * 获取洗牌/发牌完毕后的开局初始目标状态。
-     * <p>
-     * 替代 {@code Waiting} 中的 switch-case，不同棋牌子类多态自定初始状态（例如斗地主为 ROB，拖拉机为 START_ANI）。
+     * 获取洗牌发牌完毕后的开局初始目标状态。
      *
-     * @return 下一个目标桌状态
+     * @return 初始状态枚举
      */
     public TableState getInitialStartState() {
         return TableState.START_ANI;
     }
 
-    /**
-     * 发牌完毕后特定玩法的开局初始化钩子。
-     * <p>
-     * 负责定庄、翻赖子、设置首出座位等玩法特有逻辑，由各桌子自理。
-     */
+    /** 发牌完毕后玩法专属初始化钩子 */
     public void onGameStarted() {
         op.setCurrOpSeat(0);
     }
 
     /**
-     * 是否在开局阶段记录初始手牌到录像文件中。
+     * 是否在开局阶段记录初始手牌到录像中。
      *
-     * @return true 表示记录；拖拉机等逐张发牌玩法返回 false 避免手牌记录不完整
+     * @return true 表示立即记录
      */
     public boolean shouldRecordInitHands() {
         return true;
     }
 
     /**
-     * 获取游戏展示名称（用于对局录像或调试日志）。
+     * 获取玩法展示名称（用于录像与调试日志）。
      *
-     * @return 游戏展示名，如 "斗地主"、"跑得快"、"拖拉机"
+     * @return 玩法中文名称
      */
     public String getGameDisplayName() {
         return "游戏";
@@ -960,9 +963,7 @@ public abstract class Table implements FrameSyncRoom {
     public void onInitReplayHeader(ReplayRecorder replay) {
     }
 
-    /**
-     * 出牌等待超时自动代出/过牌处理钩子。
-     */
+    /** 出牌等待超时自动代出/过牌处理钩子 */
     public void onCardOverTime() {
     }
 

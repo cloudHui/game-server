@@ -1,39 +1,37 @@
 package com.cloud.hub.web.account;
 
-import com.cloud.hub.storage.DataPathResolver;
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
-import javax.annotation.PostConstruct;
-import javax.annotation.PreDestroy;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
+
+import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import com.cloud.hub.storage.DataPathResolver;
+import com.cloud.hub.storage.HubSqlitePool;
 
 /**
- * 账号数据库连接池与表结构初始化管理器。
+ * 账号与 Web 业务共享数据库连接入口。
  * <p>
- * 与 Lobby 共享存储目录下的 {@code data/lobby.db} 文件。
- * 采用 HikariCP 连接池优化 SQLite 读写吞吐与连接复用，启用 WAL 模式提高并发性能。
+ * 底层委托给 {@link HubSqlitePool}，与 Lobby 及 Score 共享同一个 {@code data/lobby.db} HikariCP 连接池，
+ * 消除重复建池与重复建表逻辑。
  *
  * @author cloud
  */
 @Component
 public class AccountDatabase {
 
-    private static final Logger logger = LoggerFactory.getLogger(AccountDatabase.class);
-
+    /** 账号数据库相对或绝对路径配置 */
     @Value("${account.db-path:data/lobby.db}")
     private String dbPath;
 
-    private String jdbcUrl;
-    private HikariDataSource dataSource;
+    /** 统一数据目录解析器 */
     private final DataPathResolver paths;
+    /** 托管的共享 SQLite 连接池 */
+    private volatile HubSqlitePool pool;
 
     /**
      * 构造账号数据库管理器。
@@ -45,105 +43,45 @@ public class AccountDatabase {
     }
 
     /**
-     * 初始化 SQLite 数据库文件目录与连接池。
+     * 初始化或接入进程内共享 SQLite 连接池。
      */
     @PostConstruct
     public void init() {
         File dbFile = paths.resolve(dbPath).toFile();
-        File parent = dbFile.getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            throw new IllegalStateException("无法创建数据库目录: " + parent.getAbsolutePath());
-        }
-        jdbcUrl = "jdbc:sqlite:" + dbFile.getAbsolutePath();
-        initDataSource();
-        initSchema();
-        logger.info("账号库 HikariCP 连接池初始化完成: {}", dbFile.getAbsolutePath());
+        this.pool = HubSqlitePool.open(dbFile.getAbsolutePath());
     }
 
     /**
-     * 初始化 HikariCP 连接池配置。
-     */
-    private void initDataSource() {
-        HikariConfig config = new HikariConfig();
-        config.setJdbcUrl(jdbcUrl);
-        config.setDriverClassName("org.sqlite.JDBC");
-        config.setMaximumPoolSize(10);
-        config.setMinimumIdle(2);
-        config.setConnectionTimeout(5000);
-        config.setIdleTimeout(60000);
-        config.setConnectionInitSql("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;");
-        config.setPoolName("Hub-Sqlite-Pool");
-        this.dataSource = new HikariDataSource(config);
-    }
-
-    /**
-     * 获取数据库物理连接。
+     * 获取已初始化的数据库连接。
      *
      * @return 数据库连接对象
-     * @throws SQLException 获取连接失败时抛出
+     * @throws SQLException 获取连接失败或数据源未初始化时抛出
      */
     public Connection getConnection() throws SQLException {
-        if (dataSource == null) {
+        HubSqlitePool current = pool;
+        if (current == null) {
             throw new SQLException("数据源尚未初始化");
         }
-        return dataSource.getConnection();
+        return current.getConnection();
     }
 
     /**
-     * 优雅关闭数据库连接池。
+     * 获取当前托管的共享连接池对象。
+     *
+     * @return 共享 SQLite 连接池
+     */
+    public HubSqlitePool getPool() {
+        return pool;
+    }
+
+    /**
+     * 优雅关闭共享数据库连接池。
      */
     @PreDestroy
     public void close() {
-        if (dataSource != null && !dataSource.isClosed()) {
-            dataSource.close();
-            logger.info("账号库连接池已关闭");
-        }
-    }
-
-    /**
-     * 初始化账号库的核心表结构（user 用户表与 invite 邀请码表）。
-     */
-    private void initSchema() {
-        String userSql = "CREATE TABLE IF NOT EXISTS user ("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + "username TEXT NOT NULL UNIQUE,"
-                + "nickname TEXT NOT NULL,"
-                + "password_hash TEXT NOT NULL,"
-                + "enabled INTEGER NOT NULL DEFAULT 1,"
-                + "token TEXT,"
-                + "created_at INTEGER NOT NULL,"
-                + "last_login_at INTEGER"
-                + ")";
-        String inviteSql = "CREATE TABLE IF NOT EXISTS invite ("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + "token TEXT NOT NULL UNIQUE,"
-                + "note TEXT,"
-                + "created_by TEXT,"
-                + "created_at INTEGER NOT NULL,"
-                + "expires_at INTEGER,"
-                + "max_uses INTEGER NOT NULL DEFAULT 1,"
-                + "used_count INTEGER NOT NULL DEFAULT 0,"
-                + "enabled INTEGER NOT NULL DEFAULT 1"
-                + ")";
-        String customRoomSql = "CREATE TABLE IF NOT EXISTS custom_room ("
-                + "model_id INTEGER PRIMARY KEY, model_json TEXT NOT NULL, game_type INTEGER NOT NULL,"
-                + "created_by TEXT, created_at INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1"
-                + ")";
-        String scoreSql = "CREATE TABLE IF NOT EXISTS score_record ("
-                + "table_id INTEGER NOT NULL, room_id INTEGER NOT NULL, game_type INTEGER NOT NULL,"
-                + "round INTEGER NOT NULL, user_id INTEGER NOT NULL, seat INTEGER NOT NULL,"
-                + "score INTEGER NOT NULL, total_score INTEGER NOT NULL, winner_seat INTEGER NOT NULL,"
-                + "score_value INTEGER NOT NULL, win_type TEXT NOT NULL, created_at INTEGER NOT NULL,"
-                + "PRIMARY KEY(table_id, round, user_id)"
-                + ")";
-        try (Connection conn = dataSource.getConnection();
-             Statement st = conn.createStatement()) {
-            st.execute(userSql);
-            st.execute(inviteSql);
-            st.execute(customRoomSql);
-            st.execute(scoreSql);
-        } catch (SQLException e) {
-            throw new IllegalStateException("初始化核心业务表结构失败", e);
+        HubSqlitePool current = pool;
+        if (current != null) {
+            current.close();
         }
     }
 }

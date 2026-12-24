@@ -32,7 +32,7 @@ public class LobbyTableManager {
     private static LobbyTableManager instance;
 
     /** Excel 与本地配表加载器 */
-    private final TableConfigManager configManager;
+    private TableConfigManager configManager;
     /** 自定义房间持久化仓储 */
     private final CustomRoomRepository customRoomRepository;
     /** 房间模板 ID -> 桌子 ID -> 桌子详情 映射表 */
@@ -69,13 +69,28 @@ public class LobbyTableManager {
     }
 
     /**
-     * 初始化模板加载、配置监听与内置机器人房间注册。
+     * 使用默认目录解析初始化模板加载、配置监听与内置机器人房间注册。
      */
     public synchronized void init() {
+        init(null);
+    }
+
+    /**
+     * 使用显式配置目录初始化模板加载、配置监听与内置机器人房间注册。
+     *
+     * @param configDir 配置文件目录路径，为 null 时回退默认路径解析
+     */
+    public synchronized void init(String configDir) {
+        if (configDir != null && !configDir.trim().isEmpty()) {
+            // 显式目录优先于历史 System Property，避免进程内全局状态污染
+            configManager.stopWatch();
+            configManager = new TableConfigManager(configDir);
+        }
         if (configManager.loadFail()) {
-            throw new RuntimeException("加载配置文件失败: "
-                    + System.getProperty("table.config.dir",
-                    System.getProperty("tableConfigDir", "../config")));
+            String dirHint = (configDir != null && !configDir.trim().isEmpty())
+                    ? configDir
+                    : System.getProperty("table.config.dir", System.getProperty("tableConfigDir", "../config"));
+            throw new RuntimeException("加载配置文件失败: " + dirHint);
         }
         // 历史自定义模板曾污染房间列表；官方只保留 Excel + 内置机器人房间。
         customRoomRepository.disableAll();
@@ -94,7 +109,8 @@ public class LobbyTableManager {
     /**
      * 判断是否属于大厅对外展示的官方模板房间。
      * <p>
-     * Excel 经典房：1/11/12(麻将)、2(斗地主)、5(牛牛)；快速机器人房：由 {@link RobotRoomTemplates#isRobotRoom(int)} 统一判定。
+     * Excel 经典房：1/11/12(麻将)、2(斗地主)、5(牛牛)；快速机器人房：由
+     * {@link RobotRoomTemplates#isRobotRoom(int)} 统一判定。
      * </p>
      *
      * @param roomId 房间模板 ID
@@ -170,7 +186,7 @@ public class LobbyTableManager {
     /**
      * 注册仅在内存中生效的运行时房间模板（不落库，避免历史冗余模板刷屏）。
      *
-     * @param model 规则模板
+     * @param model     规则模板
      * @param createdBy 创建者
      */
     public synchronized void putRuntimeModel(TableModel model, String createdBy) {
@@ -185,7 +201,8 @@ public class LobbyTableManager {
     public synchronized int nextRuntimeModelId() {
         int max = 10000;
         for (Integer id : configManager.getAllTableModels().keySet()) {
-            if (id >= max) max = id + 1;
+            if (id >= max)
+                max = id + 1;
         }
         return max;
     }

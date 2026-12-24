@@ -19,14 +19,11 @@ game-server/
 ├── hub/              一体化核心服务 (Spring Boot 2.5.1 + WebSocket + Netty + SQLite)
 ├── proto/            Protobuf 消息定义与注解式路由映射中心
 ├── utils/            网络层底层封装 (Netty/KCP)、通用工具类、序列化支持
-├── tool/             数据库连接池与基础持久化依赖 (Druid, Jedis, MySQL)
+├── tool/             公共配置加载、房间模板与跨模块共享规则
 ├── servertool/       统一本地工具与统一 MCP 服务 (端口 18765)
-├── center/           分布式中心服务
-├── gate/             分布式网关服务
-├── lobby/            分布式大厅服务
-├── game/             分布式游戏对局服务
-├── web/              分布式后台 Web 服务
-├── scripts/          运维启停与部署脚本 (hub.sh, mcp.bat, ops.sh, deploy.bat)
+├── scripts/          主线运维启停与部署脚本 (hub.sh, mcp.bat, mcp.sh, nginx/, learning/)
+├── server-deploy/    整机一键部署与远程服务 (Xray/Nginx/Fail2ban/RustDesk)
+├── legacy/           归档区：旧分布式 5 服务、manager、tool-extras 及 legacy/scripts/
 └── data/             运行时本地数据目录 (lobby.db, learning/)
 ```
 
@@ -38,6 +35,7 @@ game-server/
 
 ## 4. 关键研发命令约定
 - **协议生成**：进入 `proto/src/main/java/` 执行 `genProto.bat` (Win) 或 `./genProto.sh` (Linux)。
-- **Hub 运维**：根目录下执行 `deploy.bat` 或 `./scripts/hub.sh deploy/start/stop/status`。
+- **Hub 运维**：根目录下执行 `./scripts/hub.sh deploy/start/stop/status`。
+- **旧分布式运维**：根目录下执行 `./legacy/scripts/ops.sh build all && ./legacy/scripts/ops.sh start all`（Windows 执行 `legacy\scripts\deploy.bat`）。
 - **MCP 运维**：根目录下执行 `scripts/mcp.bat start/stop/status`。
-- **Maven 构建**：使用 `mvn clean package -DskipTests` 进行全工程打包。
+- **Maven 构建**：主线使用 `mvn clean package -DskipTests`；含归档模块使用 `mvn -Plegacy clean package -DskipTests`。

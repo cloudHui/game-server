@@ -6,7 +6,7 @@
 https://你的域名/访问唯一码/
 ```
 
-使用 `./scripts/ops.sh nginx-apply <域名>` 写入反代（见 `game-web.snippet.conf.in`）。
+使用 `./scripts/hub.sh nginx-apply <域名>`（旧分布式模式用 `./legacy/scripts/ops.sh nginx-apply <域名>`）写入反代（见 `game-web.snippet.conf.in`）。
 
 ## 443 已被 Xray Reality 占用
 

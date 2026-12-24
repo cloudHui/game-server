@@ -121,7 +121,7 @@ require_no_legacy() {
   local pids
   pids="$(legacy_pids)"
   if [[ -n "$pids" ]]; then
-    echo "分布式集群子服务仍在运行。先执行: $SCRIPTS/ops.sh stop all" >&2
+    echo "分布式集群子服务仍在运行。先执行: $ROOT/legacy/scripts/ops.sh stop all" >&2
     return 1
   fi
 }
@@ -198,7 +198,7 @@ cmd_clean_logs() {
     "$LOG_HOME/hub"
     "$ROOT/build/logs"
     "$BUILD/web/logs"
-    "$ROOT/web/logs"
+    "$ROOT/legacy/web/logs"
   )
   local d
   for d in "${dirs[@]}"; do

@@ -47,8 +47,9 @@ import utils.registry.annotation.ProcessType;
 @Component
 public final class LocalGatewayTransport implements GatewayTransport {
 
+    /** 进程内牌局消息处理器注册表 <消息号, 处理器实例> */
     private static final Map<Integer, Handler> HANDLER_MAP =
-            HandlerRegistry.buildSingle("com.cloud.hub.game.client.handle.role", Handler.class, ProcessType.class, Integer.class);
+            HandlerRegistry.buildSingle("com.cloud.hub.game.handle.role", Handler.class, ProcessType.class, Integer.class);
 
     @FunctionalInterface
     private interface PostSendHook {
@@ -69,6 +70,15 @@ public final class LocalGatewayTransport implements GatewayTransport {
                 activeTables.put(userId, tableId(userId, GMsg.REQ_ENTER_TABLE_MSG, msg)));
         postSendHooks.put(GMsg.REQ_LEAVE, (userId, msg, future) ->
                 future.whenComplete((ok, error) -> activeTables.remove(userId)));
+    }
+
+    /**
+     * 获取已注册的进程内牌局消息处理器数量，供启动自检与测试校验。
+     *
+     * @return 已注册处理器数量
+     */
+    public int registeredHandlerCount() {
+        return HANDLER_MAP.size();
     }
 
     @Override

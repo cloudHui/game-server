@@ -1,6 +1,6 @@
 package com.cloud.hub.web.arena;
 
-import com.cloud.hub.game.arena.journey.JourneyRules;
+import game.arena.journey.JourneyRules;
 import com.cloud.hub.web.account.AccountDatabase;
 import com.cloud.hub.web.arena.repository.ArenaInventoryRepository;
 import org.springframework.stereotype.Service;

@@ -1,0 +1,7 @@
+# 默认代码搜索屏蔽非主线历史归档与大体积生成文件（不影响 Git 追踪与 Maven 编译）
+legacy/
+servertool/src/com/gamer/data/excel/
+servertool/src/com/gamer/data/map/
+servertool/src/com/gamer/data/ui/
+servertool/src/com/gamer/data/gdg/
+build/

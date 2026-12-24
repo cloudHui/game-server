@@ -21,11 +21,14 @@ https://域名/访问唯一码/
 
 ```text
 hub/            一体化服务（主线推荐）
-center/ gate/ lobby/ game/ web/   分布式模式子模块源码
-scripts/hub.sh  hub 启停构建
-scripts/ops.sh  分布式多进程启停构建
-install.sh      应用安装
-server-deploy/  整机（Xray/Nginx/Fail2ban）
+proto/          Protobuf 协议与消息路由
+utils/          底层通信与通用工具库
+tool/           公共配置与玩法共享规则
+servertool/     统一本地工具与 MCP 服务 (18765)
+scripts/        主线运维脚本（hub.sh / mcp / nginx / learning）
+install.sh      应用一键安装
+server-deploy/  整机部署（Xray/Nginx/Fail2ban/RustDesk）
+legacy/         归档模块（旧分布式 5 服务、manager、tool-extras 及对应脚本，随时可编译启用）
 ```
 
 ## 安装
@@ -59,15 +62,14 @@ sudo ./scripts/hub.sh nginx-apply 你的域名
 本机：`http://127.0.0.1:8081/<scripts/web-path.txt 里的唯一码>/`  
 换端口：`WEB_PORT=18081 ./scripts/hub.sh start`
 
-**分布式多进程模式（center/gate/lobby/game/web）：**
+**分布式多进程模式（归档于 `legacy/`，详见 `legacy/README.md`）：**
 
 ```bash
-./scripts/ops.sh start web
-./scripts/ops.sh start all
-./scripts/ops.sh start-remaining
-./scripts/ops.sh stop all
+./legacy/scripts/ops.sh build all
+./legacy/scripts/ops.sh start all
+./legacy/scripts/ops.sh start web
+./legacy/scripts/ops.sh start-remaining
+./legacy/scripts/ops.sh stop all
 ```
 
 配置在 `hub/src/main/resources/application.yml`，可用环境变量覆盖。数据在仓库下 `data/`。
-
-前端 Vue 3 迁移计划：`plans/vue3-migration-plan.md`。

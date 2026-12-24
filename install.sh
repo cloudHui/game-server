@@ -121,7 +121,7 @@ maybe_deploy() {
       if [[ "$mode" == "hub" ]]; then
         as_user bash -c "cd '$INSTALL_DIR' && ./scripts/hub.sh deploy"
       else
-        as_user bash -c "cd '$INSTALL_DIR' && ./scripts/ops.sh build all && ./scripts/ops.sh start all"
+        as_user bash -c "cd '$INSTALL_DIR' && ./legacy/scripts/ops.sh build all && ./legacy/scripts/ops.sh start all"
       fi
       ;;
     *)
@@ -152,11 +152,11 @@ maybe_nginx() {
           return
         fi
       fi
-      bash "$INSTALL_DIR/scripts/ops.sh" nginx-apply "$domain"
+      bash "$INSTALL_DIR/scripts/hub.sh" nginx-apply "$domain"
       echo "外网入口: https://${domain}/${ACCESS_CODE}/"
       ;;
     *)
-      echo "已跳过 Nginx。稍后: cd $INSTALL_DIR && sudo ./scripts/ops.sh nginx-apply <域名>"
+      echo "已跳过 Nginx。稍后: cd $INSTALL_DIR && sudo ./scripts/hub.sh nginx-apply <域名>"
       ;;
   esac
 }
@@ -178,8 +178,8 @@ case "$COMMAND" in
     echo "  ./scripts/hub.sh deploy"
     echo "  ./scripts/hub.sh status"
     echo "  ./scripts/hub.sh stop"
-    echo "  ./scripts/ops.sh start all"
-    echo "  ./scripts/ops.sh start-remaining"
+    echo "  ./legacy/scripts/ops.sh start all"
+    echo "  ./legacy/scripts/ops.sh start-remaining"
     ;;
   *)
     echo "用法: sudo bash install.sh install" >&2

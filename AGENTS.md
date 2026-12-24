@@ -9,9 +9,9 @@
 | **hub** | **核心主服务**：集账号、大厅、对局引擎、Web 管理与家庭学习于一体的一体化服务 | Spring Boot 2.5.1, WebSocket, HikariCP, SQLite |
 | **proto** | 消息协议定义与路由注册中心 | Protobuf 3.20.3, 注解式消息映射 (`@ClassField`) |
 | **utils** | 底层通信与通用基础工具库 | Netty 4.1.68, KCP, FastJson, Jackson, SLF4J |
-| **tool** | 数据库连接与底层存储支持 | Druid, Jedis, MySQL Connector |
+| **tool** | 公共配置加载、房间模板与跨模块共享规则 | Apache POI, 共享玩法规则 |
 | **servertool**| **统一本地工具与 MCP 服务** | 轻量 HTTP 服务 (端口 18765), POI, 数据库安全查询, 日志切片 |
-| **game / lobby / gate / center / web** | 分布式集群多进程子模块 | Netty, 自研 RPC |
+| **legacy/** | **归档模块（默认不参与主线构建，`-Plegacy` 启用）**：分布式集群 (`center/gate/lobby/game/web`)、`manager`、`tool-extras` 及对应脚本 | Netty, 自研 RPC, JDK 17 (`manager`), Druid/Jedis/MySQL (`tool-extras`) |
 
 ## 规则文档 (`.agents/rules/`)
 
@@ -28,7 +28,7 @@
 ### 1. 通用思考、审查与可视化技能 (遵循 skills.sh 规范)
 - **`canvas`**：生成独立的交互式 HTML/Tailwind/ECharts 分析看板，专门呈现复杂数据与 MCP 查询结果。
 - **`grill-me`**：重大方案动手前，沿着决策树向用户进行单步深入盘问并附带推荐答案。
-- **`grill-with-docs`**：结合项目文档（AGENTS.md、plans/vue3-migration-plan.md）进行术语与架构对齐盘问。
+- **`grill-with-docs`**：结合项目文档（AGENTS.md、readme.md）进行术语与架构对齐盘问。
 - **`improve-codebase-architecture`**：运用删除测试法扫描浅薄模块，提出高内聚重构方案。
 - **`zoom-out`**：全局宏观复盘，避免深陷局部细节偏离系统主线。
 - **`code-review`**：提交前自动审查：三层注释完整度、SQLite 锁竞争、未关闭流与资源泄漏。
@@ -84,8 +84,10 @@
 
 | 操作 | 命令 | 说明 |
 |------|------|------|
-| **编译整机** | `mvn clean package -DskipTests` | 根目录下执行 Maven 打包 |
-| **一键部署启动 Hub** | `./scripts/hub.sh deploy` (Linux) 或 `deploy.bat` (Win) | 打包并启动一体化 Hub 进程 |
+| **编译主线模块** | `mvn clean package -DskipTests` | 根目录下执行，仅编译 `utils/proto/tool/hub/servertool` |
+| **编译含归档模块** | `mvn -Plegacy clean package -DskipTests` | 额外编译 `legacy/` 下旧分布式 5 服务与 `tool-extras` |
+| **一键部署启动 Hub** | `./scripts/hub.sh deploy` (Linux) | 打包并启动一体化 Hub 进程 |
+| **启停旧分布式服务** | `./legacy/scripts/ops.sh start all` / `legacy\scripts\deploy.bat` | 构建并启停 `legacy/` 下旧分布式集群 |
 | **Hub 状态检查** | `./scripts/hub.sh status` | 默认监听 8081 端口 |
 | **启动统一 MCP 服务** | `scripts/mcp.bat start` (Win) 或 `./scripts/mcp.sh start` | 启动本地常驻工具服务 (端口 18765) |
 | **MCP 探活** | `curl http://127.0.0.1:18765/health` | 验证返回 OK |

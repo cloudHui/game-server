@@ -31,4 +31,15 @@ public class LocalGatewayTransportSessionTest {
             transport.shutdown();
         }
     }
+
+    @Test
+    public void scansAllRoleMessageHandlers() {
+        LocalGatewayTransport transport = new LocalGatewayTransport();
+        try {
+            assertTrue("应扫描到 com.cloud.hub.game.handle.role 下的全部牌局消息处理器",
+                    transport.registeredHandlerCount() >= 5);
+        } finally {
+            transport.shutdown();
+        }
+    }
 }

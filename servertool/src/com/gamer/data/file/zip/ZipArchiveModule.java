@@ -622,7 +622,7 @@ public final class ZipArchiveModule {
     }
 
     /** @param listener 可空 @throws IOException 用户结束解压 */
-    private static void checkpoint(Listener listener) {
+    private static void checkpoint(Listener listener) throws IOException {
         if (listener != null) {
             listener.checkpoint();
         }
@@ -655,8 +655,10 @@ public final class ZipArchiveModule {
         /**
          * 每个条目或写块前调用。默认空操作。
          *
+         * @throws IOException
+         *             用户结束解压
          */
-        default void checkpoint() {}
+        default void checkpoint() throws IOException {}
     }
 
     /**

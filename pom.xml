@@ -12,23 +12,29 @@
         <module>utils</module>
         <module>proto</module>
         <module>tool</module>
-        <module>center</module>
-        <module>gate</module>
-        <module>lobby</module>
-        <module>game</module>
-        <module>web</module>
         <module>hub</module>
         <module>servertool</module>
     </modules>
 
     <profiles>
         <profile>
+            <id>legacy</id>
+            <modules>
+                <module>legacy/center</module>
+                <module>legacy/gate</module>
+                <module>legacy/lobby</module>
+                <module>legacy/game</module>
+                <module>legacy/web</module>
+                <module>legacy/tool-extras</module>
+            </modules>
+        </profile>
+        <profile>
             <id>manager-jdk17</id>
             <activation>
                 <jdk>[17,)</jdk>
             </activation>
             <modules>
-                <module>manager</module>
+                <module>legacy/manager</module>
             </modules>
         </profile>
     </profiles>

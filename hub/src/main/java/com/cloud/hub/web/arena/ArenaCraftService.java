@@ -1,6 +1,6 @@
 package com.cloud.hub.web.arena;
 
-import com.cloud.hub.game.arena.crafting.CraftingRules;
+import game.arena.crafting.CraftingRules;
 import com.cloud.hub.web.arena.repository.ArenaInventoryRepository;
 import org.springframework.stereotype.Service;
 

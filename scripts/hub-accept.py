@@ -14,9 +14,9 @@ from io import BytesIO
 
 import websocket
 
-BASE = os.environ.get("HUB_BASE", "http://127.0.0.1:8081/Baa3SVlpDCyPh9T9v0").rstrip("/")
+BASE = os.environ.get("HUB_BASE", "http://127.0.0.1:8081").rstrip("/")
 WS = BASE.replace("http://", "ws://").replace("https://", "wss://") + "/ws/game"
-ADMIN_PASS = os.environ.get("HUB_ADMIN_PASS", "admin12345")
+ADMIN_PASS = os.environ.get("HUB_ADMIN_PASS", "admin123")
 TIMEOUT = int(os.environ.get("HUB_TIMEOUT", "180"))
 
 

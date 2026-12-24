@@ -31,10 +31,20 @@ public class TableConfigManager {
     private Consumer<Map<Integer, TableModel>> onChangeCallback;
 
     /**
-     * 构造房间模板配置管理器并绑定配置文件变更回调。
+     * 使用默认配置目录解析规则构造房间模板配置管理器。
      */
     public TableConfigManager() {
-        this.configLoader = new ConfigLoader<>(resolveConfigDir(), TableModel.class);
+        this(resolveConfigDir());
+    }
+
+    /**
+     * 使用显式指定的配置目录构造房间模板配置管理器，避免依赖全局 System Property 传参。
+     *
+     * @param configDir 配置文件所在目录路径
+     */
+    public TableConfigManager(String configDir) {
+        String effectiveDir = (configDir == null || configDir.trim().isEmpty()) ? resolveConfigDir() : configDir;
+        this.configLoader = new ConfigLoader<>(effectiveDir, TableModel.class);
         this.configLoader.onChange(this::onConfigChange);
     }
 
