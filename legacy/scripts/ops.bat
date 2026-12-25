@@ -143,7 +143,15 @@ for %%M in (utils proto tool) do (
     copy /y "%ROOT%\%%M\target\%%M-1.0-SNAPSHOT.jar" "%BUILD%\%%S\lib\%%M-1.0-SNAPSHOT.jar" >nul
   )
 )
-echo [打包] 已同步内部模块依赖：utils / proto / tool
+if not exist "%ROOT%\legacy\cluster-common\target\cluster-common-1.0-SNAPSHOT.jar" (
+  echo 缺少内部模块产物：cluster-common-1.0-SNAPSHOT.jar
+  exit /b 1
+)
+for %%S in (center gate lobby game) do (
+  if not exist "%BUILD%\%%S\lib" mkdir "%BUILD%\%%S\lib"
+  copy /y "%ROOT%\legacy\cluster-common\target\cluster-common-1.0-SNAPSHOT.jar" "%BUILD%\%%S\lib\cluster-common-1.0-SNAPSHOT.jar" >nul
+)
+echo [打包] 已同步内部模块依赖：utils / proto / tool / cluster-common
 exit /b 0
 
 :choose_access_mode

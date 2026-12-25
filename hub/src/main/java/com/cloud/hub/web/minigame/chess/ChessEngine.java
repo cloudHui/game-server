@@ -1,5 +1,7 @@
 package com.cloud.hub.web.minigame.chess;
 
+import game.minigame.chess.ChessBoard;
+
 import com.cloud.hub.web.minigame.MiniGameEngine;
 import java.util.HashMap;
 import java.util.Map;

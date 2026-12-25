@@ -1,5 +1,7 @@
 package web.minigame;
 
+import game.minigame.chess.ChessBoard;
+
 import java.lang.reflect.Field;
 import java.util.List;
 

@@ -1,19 +1,13 @@
 package com.cloud.hub.web.controller;
 
-import com.cloud.hub.common.annotation.Log;
-import com.cloud.hub.common.annotation.RequiresAdmin;
-import com.cloud.hub.common.core.domain.AjaxResult;
-import com.cloud.hub.common.core.page.TableDataInfo;
-import com.cloud.hub.common.enums.BusinessType;
-import com.cloud.hub.framework.security.LoginUser;
-import com.cloud.hub.framework.security.SecurityUtils;
-import com.cloud.hub.web.dto.InviteCreateDto;
-import com.cloud.hub.web.dto.InviteReactivateDto;
-import com.cloud.hub.web.dto.InviteRevokeDto;
-import com.cloud.hub.web.dto.ShellExecDto;
-import com.cloud.hub.web.dto.UserEnableDto;
-import com.cloud.hub.web.service.ReplayService;
-import com.cloud.hub.web.service.ShellService;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import javax.validation.Valid;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,17 +18,34 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import javax.validation.Valid;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import com.cloud.hub.common.annotation.Log;
+import com.cloud.hub.common.annotation.RequiresAdmin;
+import com.cloud.hub.common.core.domain.AjaxResult;
+import com.cloud.hub.common.core.page.TableDataInfo;
+import com.cloud.hub.common.enums.BusinessType;
+import com.cloud.hub.framework.metrics.HubMetrics;
+import com.cloud.hub.framework.security.LoginUser;
+import com.cloud.hub.framework.security.SecurityUtils;
+import com.cloud.hub.game.db.ScoreRepository;
+import com.cloud.hub.game.inspector.MjTileCheatService;
+import com.cloud.hub.game.inspector.TableInspectorService;
+import com.cloud.hub.lobby.manager.UserManager;
+import com.cloud.hub.web.account.AccountService;
+import com.cloud.hub.web.account.AccountUser;
+import com.cloud.hub.web.dto.InviteCreateDto;
+import com.cloud.hub.web.dto.InviteReactivateDto;
+import com.cloud.hub.web.dto.InviteRevokeDto;
+import com.cloud.hub.web.dto.ShellExecDto;
+import com.cloud.hub.web.dto.UserEnableDto;
+import com.cloud.hub.web.service.ReplayService;
+import com.cloud.hub.web.service.RoomManagementService;
+import com.cloud.hub.web.service.ShellService;
 
 /**
  * 管理后台核心控制器。
  * <p>
- * 提供邀请码管理、用户启停、活跃桌子监控、战局回放检索、以及管理员远程终端等管理接口。
- * 全局由 {@link RequiresAdmin} 拦截鉴权，业务下沉至 {@link LobbyAdminClient} 与相关服务。
- * </p>
+ * 提供邀请码管理、用户启停、活跃桌子监控、战局回放检索、机器人验收以及管理员远程终端等接口。
+ * 全局由 {@link RequiresAdmin} 拦截鉴权，各领域请求直接路由至对应业务服务。
  *
  * @author cloud
  */
@@ -43,19 +54,42 @@ import java.util.Map;
 @RequiresAdmin
 public class AdminController {
 
+    /** 日志记录器 */
     private static final Logger logger = LoggerFactory.getLogger(AdminController.class);
 
-    /** 大厅后台客户端，负责邀请码、玩家启停与活跃桌况透传 */
-    private final LobbyAdminClient lobbyAdminClient;
+    /** 账号与邀请码领域服务 */
+    private final AccountService accountService;
+    /** 房间模板与机器人验收编排服务 */
+    private final RoomManagementService roomManagementService;
+    /** 牌桌上帝视角透视服务 */
+    private final TableInspectorService tableInspectorService;
+    /** 麻将换牌调试服务 */
+    private final MjTileCheatService mjTileCheatService;
     /** 对局回放记录查询与文件读取服务 */
     private final ReplayService replayService;
     /** 管理员远程受控 Shell 执行服务 */
     private final ShellService shellService;
 
-    public AdminController(LobbyAdminClient lobbyAdminClient,
+    /**
+     * 构造管理后台控制器。
+     *
+     * @param accountService        账号与邀请码服务
+     * @param roomManagementService 房间与机器人验收编排服务
+     * @param tableInspectorService 牌桌透视服务
+     * @param mjTileCheatService    麻将换牌调试服务
+     * @param replayService         回放查询服务
+     * @param shellService          远程终端服务
+     */
+    public AdminController(AccountService accountService,
+                           RoomManagementService roomManagementService,
+                           TableInspectorService tableInspectorService,
+                           MjTileCheatService mjTileCheatService,
                            ReplayService replayService,
                            ShellService shellService) {
-        this.lobbyAdminClient = lobbyAdminClient;
+        this.accountService = accountService;
+        this.roomManagementService = roomManagementService;
+        this.tableInspectorService = tableInspectorService;
+        this.mjTileCheatService = mjTileCheatService;
         this.replayService = replayService;
         this.shellService = shellService;
     }
@@ -67,7 +101,11 @@ public class AdminController {
      */
     @GetMapping("/invites")
     public AjaxResult list() {
-        return toAjax(lobbyAdminClient.listInvites());
+        try {
+            return AjaxResult.successData("invites", accountService.listInvites());
+        } catch (Exception e) {
+            return AjaxResult.error(500, e.getMessage());
+        }
     }
 
     /**
@@ -80,11 +118,15 @@ public class AdminController {
     @Log(title = "邀请码管理", businessType = BusinessType.INSERT)
     public AjaxResult create(@RequestBody @Valid InviteCreateDto body) {
         LoginUser user = SecurityUtils.getRequiredUser();
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("note", body.getNote() != null ? body.getNote() : "");
-        payload.put("maxUses", body.getMaxUses());
-        payload.put("expiresDays", body.getExpiresDays());
-        return toAjax(lobbyAdminClient.createInvite(user.getUsername(), payload));
+        try {
+            int maxUses = body.getMaxUses() != null ? body.getMaxUses() : 1;
+            int expiresDays = body.getExpiresDays() != null ? body.getExpiresDays() : 7;
+            Map<String, Object> invite = accountService.createInvite(
+                    user.getUsername(), body.getNote(), maxUses, expiresDays);
+            return AjaxResult.successData("invite", invite);
+        } catch (Exception e) {
+            return AjaxResult.error(500, e.getMessage());
+        }
     }
 
     /**
@@ -96,9 +138,13 @@ public class AdminController {
     @PostMapping("/invites/revoke")
     @Log(title = "邀请码管理", businessType = BusinessType.DELETE)
     public AjaxResult revoke(@RequestBody @Valid InviteRevokeDto body) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("token", body.getToken());
-        return toAjax(lobbyAdminClient.revokeInvite(payload));
+        try {
+            return accountService.revokeInvite(body.getToken())
+                    ? AjaxResult.success()
+                    : AjaxResult.error(404, "邀请码不存在");
+        } catch (Exception e) {
+            return AjaxResult.error(500, e.getMessage());
+        }
     }
 
     /**
@@ -110,21 +156,36 @@ public class AdminController {
     @PostMapping("/invites/reactivate")
     @Log(title = "邀请码管理", businessType = BusinessType.UPDATE)
     public AjaxResult reactivate(@RequestBody @Valid InviteReactivateDto body) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("token", body.getToken());
-        payload.put("expiresDays", body.getExpiresDays());
-        payload.put("additionalUses", body.getAdditionalUses());
-        return toAjax(lobbyAdminClient.reactivateInvite(payload));
+        try {
+            int expiresDays = body.getExpiresDays() != null ? body.getExpiresDays() : 7;
+            int additionalUses = body.getAdditionalUses() != null ? body.getAdditionalUses() : 1;
+            return accountService.reactivateInvite(body.getToken(), expiresDays, additionalUses)
+                    ? AjaxResult.success()
+                    : AjaxResult.error(404, "邀请码不存在");
+        } catch (Exception e) {
+            return AjaxResult.error(500, e.getMessage());
+        }
     }
 
     /**
-     * 分页/全量查询注册用户列表。
+     * 全量查询注册用户列表。
      *
      * @return 用户列表数据
      */
     @GetMapping("/users")
     public AjaxResult users() {
-        return toAjax(lobbyAdminClient.listUsers());
+        List<Map<String, Object>> users = new ArrayList<>();
+        for (AccountUser user : accountService.listUsers()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", user.id);
+            row.put("username", user.username);
+            row.put("nickname", user.nickname);
+            row.put("enabled", user.enabled);
+            row.put("createdAt", user.createdAt);
+            row.put("lastLoginAt", user.lastLoginAt);
+            users.add(row);
+        }
+        return AjaxResult.successData("users", users);
     }
 
     /**
@@ -136,20 +197,23 @@ public class AdminController {
     @PostMapping("/users/enable")
     @Log(title = "用户管理", businessType = BusinessType.UPDATE)
     public AjaxResult enableUser(@RequestBody @Valid UserEnableDto body) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("userId", body.getUserId());
-        payload.put("enabled", body.getEnabled());
-        return toAjax(lobbyAdminClient.enableUser(payload));
+        boolean updated = accountService.setEnabledById(body.getUserId(), Boolean.TRUE.equals(body.getEnabled()));
+        return updated ? AjaxResult.success() : AjaxResult.error(404, "用户不存在");
     }
 
     /**
      * 获取大厅当前存活的所有房间/桌子信息。
      *
-     * @return 桌子列表
+     * @param tableId 可选指定桌号过滤
+     * @return 桌子列表与在线人数统计
      */
     @GetMapping("/tables")
     public AjaxResult tables(@RequestParam(value = "tableId", required = false) Long tableId) {
-        return toAjax(lobbyAdminClient.listTables(tableId));
+        List<Map<String, Object>> tables = tableInspectorService.listAllTablesOverview(tableId);
+        // 同步输出 tables 与 rooms 键，保持管理前端历史字段兼容
+        return AjaxResult.successData("tables", tables)
+                .put("rooms", tables)
+                .put("onlineUsers", UserManager.getInstance().getUserCount());
     }
 
     /**
@@ -160,7 +224,11 @@ public class AdminController {
      */
     @GetMapping("/tables/{tableId}")
     public AjaxResult tableDetail(@PathVariable("tableId") long tableId) {
-        return toAjax(lobbyAdminClient.getTableDetail(tableId));
+        Map<String, Object> detail = tableInspectorService.getTableDetail(tableId);
+        if (detail == null) {
+            return AjaxResult.error(404, "桌子不存在或已解散");
+        }
+        return AjaxResult.successData("table", detail);
     }
 
     /**
@@ -177,7 +245,10 @@ public class AdminController {
         if (command.isEmpty() && body.containsKey("action")) {
             command = body.get("action") + " " + body.get("tile");
         }
-        return toAjax(lobbyAdminClient.executeMjCheat(tableId, command));
+        String msg = mjTileCheatService.executeCommand(tableId, command);
+        boolean success = !msg.startsWith("错误");
+        AjaxResult result = success ? AjaxResult.successData("message", msg) : AjaxResult.error(400, msg);
+        return result.put("cheatStatus", mjTileCheatService.getCheatStatus(tableId));
     }
 
     /**
@@ -191,14 +262,22 @@ public class AdminController {
     public AjaxResult createRobotMatch(@RequestBody Map<String, Object> body) {
         Map<String, Object> payload = new HashMap<>(body);
         payload.remove("sessionId");
-        return toAjax(lobbyAdminClient.createRobotMatch(payload));
+        try {
+            AjaxResult result = AjaxResult.success();
+            result.putAll(roomManagementService.createRobotMatch(payload));
+            return result;
+        } catch (IllegalArgumentException e) {
+            return AjaxResult.error(400, e.getMessage());
+        } catch (Exception e) {
+            return AjaxResult.error(500, "启动失败: " + e.getMessage());
+        }
     }
 
     /**
      * 分页检索全局对局回放文件列表。
      *
-     * @param page 当前页码
-     * @param size 分页大小
+     * @param page     当前页码
+     * @param size     分页大小
      * @param category 分类过滤
      * @param gameType 玩法类型
      * @return 分页回放列表
@@ -223,7 +302,7 @@ public class AdminController {
     @GetMapping("/records")
     public TableDataInfo records(@RequestParam(required = false, defaultValue = "1") int page,
                                  @RequestParam(required = false, defaultValue = "20") int size) {
-        List<Map<String, Object>> records = lobbyAdminClient.listRecords(page, size);
+        List<Map<String, Object>> records = ScoreRepository.getInstance().listRecords(page, size);
         long total = records != null ? records.size() : 0;
         return TableDataInfo.build(records, total, page, size);
     }
@@ -264,11 +343,10 @@ public class AdminController {
     public AjaxResult shellCwd() {
         LoginUser user = SecurityUtils.getRequiredUser();
         String cwd = shellService.currentCwd(user.getSessionId());
-        AjaxResult result = AjaxResult.success();
-        result.put("cwd", cwd);
-        result.put("user", "ec2-user");
-        result.put("host", "server");
-        return result;
+        return AjaxResult.success()
+                .put("cwd", cwd)
+                .put("user", "ec2-user")
+                .put("host", "server");
     }
 
     /**
@@ -300,15 +378,12 @@ public class AdminController {
      */
     @GetMapping("/metrics")
     public AjaxResult metrics() {
-        return AjaxResult.success(com.cloud.hub.framework.metrics.HubMetrics.getInstance().getSystemOverview());
+        return AjaxResult.success(HubMetrics.getInstance().getSystemOverview());
     }
 
-    /**
-     * 将底层 Map 结果包装为统一的 AjaxResult。
-     */
     private AjaxResult toAjax(Map<String, Object> result) {
         if (result == null) {
-            return AjaxResult.error(502, "lobby admin 服务不可用");
+            return AjaxResult.error(500, "服务返回为空");
         }
         AjaxResult ajax = new AjaxResult();
         ajax.putAll(result);

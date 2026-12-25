@@ -1,5 +1,7 @@
 package web.arena;
 
+import tool.util.IntegerAllocator;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;

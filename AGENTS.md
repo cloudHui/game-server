@@ -11,7 +11,7 @@
 | **utils** | 底层通信与通用基础工具库 | Netty 4.1.68, KCP, FastJson, Jackson, SLF4J |
 | **tool** | 公共配置加载、房间模板与跨模块共享规则 | Apache POI, 共享玩法规则 |
 | **servertool**| **统一本地工具与 MCP 服务** | 轻量 HTTP 服务 (端口 18765), POI, 数据库安全查询, 日志切片 |
-| **legacy/** | **归档模块（默认不参与主线构建，`-Plegacy` 启用）**：分布式集群 (`center/gate/lobby/game/web`)、`manager`、`tool-extras` 及对应脚本 | Netty, 自研 RPC, JDK 17 (`manager`), Druid/Jedis/MySQL (`tool-extras`) |
+| **legacy/** | **归档模块（默认不参与主线构建，`-Plegacy` 启用）**：分布式集群 (`center/gate/lobby/game/web`)、`cluster-common`、`manager`、`tool-extras` 及对应脚本 | Netty, 自研 RPC, JDK 17 (`manager`), Druid/Jedis/MySQL (`tool-extras`) |
 
 ## 规则文档 (`.agents/rules/`)
 

@@ -4,7 +4,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -13,29 +12,51 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
 
 import org.springframework.stereotype.Repository;
 
+import com.cloud.hub.storage.HubSqlitePool;
 import com.cloud.hub.web.photo.config.PhotoProperties;
 import com.cloud.hub.web.photo.model.PhotoRecord;
 
+/**
+ * 相册元数据与可见性配置 SQLite 仓储。
+ * <p>
+ * 通过 {@link HubSqlitePool#openStandalone(String)} 统一托管 {@code photos.sqlite} 连接池与 WAL/忙等待参数，
+ * 避免短连接直连引发 {@code SQLITE_BUSY}。
+ *
+ * @author cloud
+ */
 @Repository
 public class PhotoRepository {
-    private final PhotoProperties properties;
-    private String jdbc;
 
+    /** 相册模块目录与存储配置 */
+    private final PhotoProperties properties;
+    /** 托管 {@code photos.sqlite} 的进程内共享连接池 */
+    private HubSqlitePool pool;
+
+    /**
+     * 构造相册元数据仓储。
+     *
+     * @param properties 相册存储路径等配置项
+     */
     public PhotoRepository(PhotoProperties properties) {
         this.properties = properties;
     }
 
+    /**
+     * 容器启动时初始化相册数据库目录、统一连接池与表结构。
+     *
+     * @throws Exception 当目录创建或建表失败时抛出
+     */
     @PostConstruct
     public void init() throws Exception {
         Path root = Paths.get(properties.getDataDir()).toAbsolutePath().normalize();
         Files.createDirectories(root);
-        jdbc = "jdbc:sqlite:" + root.resolve("photos.sqlite");
+        Path dbFile = root.resolve("photos.sqlite");
+        this.pool = HubSqlitePool.openStandalone(dbFile.toString());
         try (Connection c = open(); Statement s = c.createStatement()) {
-            s.execute("PRAGMA journal_mode=WAL");
-            s.execute("PRAGMA foreign_keys=ON");
             s.execute(
                     "CREATE TABLE IF NOT EXISTS photo (id INTEGER PRIMARY KEY AUTOINCREMENT, display_name TEXT NOT NULL, original_name TEXT NOT NULL, owner_user_id INTEGER NOT NULL, owner_username TEXT NOT NULL, captured_at INTEGER NOT NULL, captured_at_source TEXT NOT NULL, captured_at_raw TEXT, uploaded_at INTEGER NOT NULL, media_type TEXT NOT NULL, extension TEXT NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, original_size INTEGER NOT NULL, checksum TEXT NOT NULL, archive_path TEXT NOT NULL, archive_entry TEXT NOT NULL, thumbnail_path TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'ACTIVE', deleted_at INTEGER)");
             s.execute("CREATE INDEX IF NOT EXISTS idx_photo_timeline ON photo(status,captured_at DESC,id DESC)");
@@ -47,12 +68,21 @@ public class PhotoRepository {
         }
     }
 
-    Connection open() throws SQLException {
-        Connection c = DriverManager.getConnection(jdbc);
-        try (Statement s = c.createStatement()) {
-            s.execute("PRAGMA busy_timeout=5000");
+    /**
+     * 容器销毁时关闭相册 SQLite 连接池，释放文件句柄与 WAL 锁。
+     */
+    @PreDestroy
+    public void close() {
+        if (pool != null) {
+            pool.close();
         }
-        return c;
+    }
+
+    Connection open() throws SQLException {
+        if (pool == null) {
+            throw new SQLException("相册 SQLite 连接池尚未初始化");
+        }
+        return pool.getConnection();
     }
 
     public long insert(PhotoRecord p) throws SQLException {

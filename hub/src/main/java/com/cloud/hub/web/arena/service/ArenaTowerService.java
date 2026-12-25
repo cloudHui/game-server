@@ -1,6 +1,6 @@
 package com.cloud.hub.web.arena.service;
 
-import com.cloud.hub.game.arena.ArenaRules;
+import game.arena.ArenaRules;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;

@@ -13,7 +13,6 @@ public class CommandContext {
     private final FileSandbox files;
     private final RedisDefaults redis;
     private final GitDefaults git;
-    private final PlayerDatabases playerDatabases; // 独立玩家只读连接
 
     /**
      * @param mapper JSON 解析器
@@ -25,27 +24,12 @@ public class CommandContext {
      */
     public CommandContext(ObjectMapper mapper, Log log, Map<String, DbDefaults> databases, FileSandbox files,
         RedisDefaults redis, GitDefaults git) {
-        this(mapper, log, databases, files, redis, git, null);
-    }
-
-    /** @param playerDatabases 启动时加载的玩家连接；其余参数与本地工具共用 */
-    public CommandContext(ObjectMapper mapper, Log log, Map<String, DbDefaults> databases, FileSandbox files,
-        RedisDefaults redis, GitDefaults git, PlayerDatabases playerDatabases) {
         this.mapper = mapper;
         this.log = log;
         this.databases = databases;
         this.files = files;
         this.redis = redis;
         this.git = git;
-        this.playerDatabases = playerDatabases;
-    }
-
-    /** @return 独立配置连接 */
-    public PlayerDatabases playerDatabases() {
-        if (playerDatabases == null) {
-            throw new IllegalArgumentException("玩家数据库未配置");
-        }
-        return playerDatabases;
     }
 
     public ObjectMapper mapper() {

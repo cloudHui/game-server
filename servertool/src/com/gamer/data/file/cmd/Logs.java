@@ -609,10 +609,10 @@ public final class Logs {
             phase = logView.phaseDetail;
             runCount = logView.runCount;
         }
-        String timingPart = buildTimingPart(logView, currentStart, lastSec);
         if (CmdPanel.PROTOCOL_LOG_KEY.equals(logView.logKey)) {
-            return CmdPanel.protocolBar(waiting, running, timingPart, runCount);
+            return CmdPanel.protocolBar(waiting, running, currentDurationSec(currentStart), runCount);
         }
+        String timingPart = buildTimingPart(logView, currentStart, lastSec);
         if (phase != null && !phase.isEmpty()) {
             return formatStatus("状态：" + phase, timingPart, runCount);
         }

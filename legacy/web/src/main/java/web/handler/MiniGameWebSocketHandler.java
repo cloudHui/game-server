@@ -7,8 +7,12 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import javax.annotation.PreDestroy;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,20 +20,34 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
-import web.minigame.ChessBoard;
-import web.minigame.GomokuBoard;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import game.minigame.ai.ChessAi;
+import game.minigame.ai.GomokuAi;
+import game.minigame.gomoku.GomokuBoard;
+import utils.match.EloRatingCalculator;
+import utils.match.MatchResult;
+import utils.match.MatchmakingQueue;
+import web.minigame.MiniGameEngine;
 import web.minigame.MiniRoom;
+import web.minigame.chess.ChessEngine;
+import web.minigame.gomoku.GomokuEngine;
 import web.service.UserService;
 
 /**
- * 休闲小游戏 WebSocket：五子棋 / 象棋匹配与对战。
- * 消息: {"action":"...","seq":1,"data":{...}}
+ * 休闲小游戏 WebSocket 处理器：五子棋 / 象棋匹配与实时对战。
+ * <p>
+ * 负责客户端鉴权、排队匹配、落子走棋、认输和离开房间处理。
+ * 差异化对局规则由 {@link MiniGameEngine} 多态承载。
+ *
+ * @author cloud
  */
 @Component
 public class MiniGameWebSocketHandler extends TextWebSocketHandler {
+
     private static final Logger logger = LoggerFactory.getLogger(MiniGameWebSocketHandler.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
-
     private final UserService userService;
 
     private final Map<String, String> wsToSession = new ConcurrentHashMap<>();
@@ -38,11 +56,47 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     private final Map<String, String> sessionRoom = new ConcurrentHashMap<>();
 
     private final Object queueLock = new Object();
-    private final List<QueueEntry> gomokuQueue = new ArrayList<>();
-    private final List<QueueEntry> chessQueue = new ArrayList<>();
+    /** 五子棋天梯自适应撮合队列 */
+    private final MatchmakingQueue<QueueEntry> gomokuMatchQueue = new MatchmakingQueue<>(80, 15, 450);
+    /** 象棋天梯自适应撮合队列 */
+    private final MatchmakingQueue<QueueEntry> chessMatchQueue = new MatchmakingQueue<>(80, 15, 450);
+    /** 玩家天梯积分本地状态缓存 <玩家UserId, 当前ELO积分> */
+    private final Map<Integer, Integer> userEloRatings = new ConcurrentHashMap<>();
+    /** 分布式 Web 进程内专用的小游戏人机落子延时调度线程池 */
+    private final ScheduledExecutorService botScheduler = Executors.newScheduledThreadPool(2, r -> {
+        Thread t = new Thread(r, "MiniGame-Bot-Scheduler");
+        t.setDaemon(true);
+        return t;
+    });
 
+    /**
+     * 容器销毁时关闭人机调度线程池，防止后台线程泄漏。
+     */
+    @PreDestroy
+    public void shutdown() {
+        botScheduler.shutdownNow();
+    }
+
+    @FunctionalInterface
+    private interface MiniGameActionHandler {
+        void handle(WebSocketSession session, int seq, Map<String, Object> data) throws Exception;
+    }
+
+    private final Map<String, MiniGameActionHandler> actionHandlers = new HashMap<>();
+
+    /**
+     * 构造小游戏处理器并初始化动作路由映射。
+     *
+     * @param userService 用户服务
+     */
     public MiniGameWebSocketHandler(UserService userService) {
         this.userService = userService;
+        actionHandlers.put("auth", this::handleAuth);
+        actionHandlers.put("match", this::handleMatch);
+        actionHandlers.put("cancelMatch", (s, seq, d) -> handleCancelMatch(s, seq));
+        actionHandlers.put("move", this::handleMove);
+        actionHandlers.put("resign", (s, seq, d) -> handleResign(s, seq));
+        actionHandlers.put("leave", (s, seq, d) -> handleLeave(s, seq));
     }
 
     @Override
@@ -76,27 +130,11 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
                 data = new HashMap<>();
             }
 
-            switch (action == null ? "" : action) {
-                case "auth":
-                    handleAuth(session, seq, data);
-                    break;
-                case "match":
-                    handleMatch(session, seq, data);
-                    break;
-                case "cancelMatch":
-                    handleCancelMatch(session, seq);
-                    break;
-                case "move":
-                    handleMove(session, seq, data);
-                    break;
-                case "resign":
-                    handleResign(session, seq);
-                    break;
-                case "leave":
-                    handleLeave(session, seq);
-                    break;
-                default:
-                    sendError(session, seq, "未知操作: " + action);
+            MiniGameActionHandler handler = actionHandlers.get(action == null ? "" : action);
+            if (handler != null) {
+                handler.handle(session, seq, data);
+            } else {
+                sendError(session, seq, "未知操作: " + action);
             }
         } catch (Exception e) {
             logger.error("处理小游戏消息失败", e);
@@ -104,6 +142,9 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /**
+     * 认证用户会话凭据。
+     */
     private void handleAuth(WebSocketSession ws, int seq, Map<String, Object> data) {
         String sessionId = (String) data.get("sessionId");
         if (sessionId == null) {
@@ -129,6 +170,9 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
         sendOk(ws, "auth", seq, "认证成功", payload);
     }
 
+    /**
+     * 玩家匹配对战（控制在 30 行以内）。
+     */
     private void handleMatch(WebSocketSession ws, int seq, Map<String, Object> data) {
         String sid = requireAuth(ws, seq);
         if (sid == null) {
@@ -138,14 +182,9 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
             sendError(ws, seq, "已在对局中");
             return;
         }
-        String game = data.get("game") == null ? "" : String.valueOf(data.get("game"));
-        MiniRoom.GameType type;
-        if ("gomoku".equalsIgnoreCase(game)) {
-            type = MiniRoom.GameType.GOMOKU;
-        } else if ("chess".equalsIgnoreCase(game)) {
-            type = MiniRoom.GameType.CHESS;
-        } else {
-            sendError(ws, seq, "不支持的游戏: " + game);
+        MiniRoom.GameType type = resolveGameType(data.get("game"));
+        if (type == null) {
+            sendError(ws, seq, "不支持的游戏: " + data.get("game"));
             return;
         }
         UserService.UserInfo user = userService.getSession(sid);
@@ -154,131 +193,166 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        MiniRoom matched = null;
-        synchronized (queueLock) {
-            leaveQueueLocked(sid);
-            List<QueueEntry> queue = type == MiniRoom.GameType.GOMOKU ? gomokuQueue : chessQueue;
-            QueueEntry peer = null;
-            Iterator<QueueEntry> it = queue.iterator();
-            while (it.hasNext()) {
-                QueueEntry e = it.next();
-                if (e.sessionId.equals(sid)) {
-                    it.remove();
-                    continue;
-                }
-                if (e.userId == user.getUserId()) {
-                    continue;
-                }
-                WebSocketSession peerWs = sessionToWs.get(e.sessionId);
-                if (peerWs == null || !peerWs.isOpen()) {
-                    it.remove();
-                    continue;
-                }
-                peer = e;
-                it.remove();
-                break;
-            }
-            if (peer != null) {
-                matched = new MiniRoom(type, peer.sessionId, peer.userId, peer.name,
-                        sid, user.getUserId(), displayName(user));
-                rooms.put(matched.getRoomId(), matched);
-                sessionRoom.put(matched.getPlayerASession(), matched.getRoomId());
-                sessionRoom.put(matched.getPlayerBSession(), matched.getRoomId());
-            } else {
-                queue.add(new QueueEntry(sid, user.getUserId(), displayName(user)));
-            }
+        boolean vsBot = Boolean.TRUE.equals(data.get("vsBot")) || "bot".equalsIgnoreCase(String.valueOf(data.get("mode")));
+        if (vsBot) {
+            leaveQueue(sid);
+            MiniRoom botRoom = new MiniRoom(type, sid, user.getUserId(), displayName(user),
+                    MiniRoom.BOT_SESSION, -999, "AI 棋灵");
+            rooms.put(botRoom.getRoomId(), botRoom);
+            sessionRoom.put(sid, botRoom.getRoomId());
+            sendOk(ws, "match", seq, "人机匹配成功", mapOf("status", "matched", "vsBot", true));
+            notifyMatched(botRoom);
+            return;
         }
 
+        MiniRoom matched = tryMatchInQueue(sid, user, type);
         if (matched == null) {
-            sendOk(ws, "match", seq, "排队中", mapOf("status", "queued", "game", game));
+            sendOk(ws, "match", seq, "排队中", mapOf("status", "queued", "game", String.valueOf(data.get("game"))));
             return;
         }
         sendOk(ws, "match", seq, "匹配成功", mapOf("status", "matched"));
         notifyMatched(matched);
     }
 
-    private void handleCancelMatch(WebSocketSession ws, int seq) {
-        String sid = requireAuth(ws, seq);
-        if (sid == null) {
-            return;
+    private MiniRoom.GameType resolveGameType(Object gameObj) {
+        String game = gameObj == null ? "" : String.valueOf(gameObj);
+        if ("gomoku".equalsIgnoreCase(game)) {
+            return MiniRoom.GameType.GOMOKU;
         }
-        leaveQueue(sid);
-        sendOk(ws, "cancelMatch", seq, "已取消", null);
+        if ("chess".equalsIgnoreCase(game)) {
+            return MiniRoom.GameType.CHESS;
+        }
+        return null;
     }
 
+    /**
+     * 线程安全地在匹配队列中寻找对手并创建房间（基于动态窗口天梯撮合池）。
+     */
+    private MiniRoom tryMatchInQueue(String sid, UserService.UserInfo user, MiniRoom.GameType type) {
+        synchronized (queueLock) {
+            leaveQueueLocked(sid);
+            MatchmakingQueue<QueueEntry> queue = type == MiniRoom.GameType.GOMOKU ? gomokuMatchQueue : chessMatchQueue;
+            int rating = userEloRatings.getOrDefault(user.getUserId(), EloRatingCalculator.DEFAULT_INITIAL_RATING);
+            long now = System.currentTimeMillis();
+
+            // 注册进入带动态时间窗口放宽的天梯队列
+            queue.enqueue(user.getUserId(), rating, now, new QueueEntry(sid, user.getUserId(), displayName(user)));
+            List<MatchResult<QueueEntry>> matches = queue.pollMatches(now);
+            if (!matches.isEmpty()) {
+                MatchResult<QueueEntry> m = matches.get(0);
+                QueueEntry pA = m.getPlayerA().getPayload();
+                QueueEntry pB = m.getPlayerB().getPayload();
+                MiniRoom matched = new MiniRoom(type, pA.sessionId, pA.userId, pA.name,
+                        pB.sessionId, pB.userId, pB.name);
+                matched.setPlayerARating(m.getPlayerA().getRating());
+                matched.setPlayerBRating(m.getPlayerB().getRating());
+                rooms.put(matched.getRoomId(), matched);
+                sessionRoom.put(matched.getPlayerASession(), matched.getRoomId());
+                sessionRoom.put(matched.getPlayerBSession(), matched.getRoomId());
+                return matched;
+            }
+            return null;
+        }
+    }
+
+    /**
+     * 取消排队匹配。
+     */
+    private void handleCancelMatch(WebSocketSession ws, int seq) {
+        String sid = requireAuth(ws, seq);
+        if (sid != null) {
+            leaveQueue(sid);
+            sendOk(ws, "cancelMatch", seq, "已取消", null);
+        }
+    }
+
+    /**
+     * 处理落子或走棋操作。
+     */
     private void handleMove(WebSocketSession ws, int seq, Map<String, Object> data) {
         String sid = requireAuth(ws, seq);
         if (sid == null) {
             return;
         }
-        String roomId = sessionRoom.get(sid);
-        if (roomId == null) {
+        MiniRoom room = currentRoom(sid);
+        if (room == null) {
             sendError(ws, seq, "不在对局中");
             return;
         }
-        MiniRoom room = rooms.get(roomId);
-        if (room == null) {
-            sendError(ws, seq, "房间不存在");
+        MiniGameEngine engine = room.getEngine();
+        MiniGameEngine.MoveResult result = engine.applyMove(data, room.isSideA(sid));
+        if (!result.isOk()) {
+            sendError(ws, seq, result.getError());
             return;
         }
+        // 记录单步对弈时序动作帧至回放带
+        room.getReplayTape().record(1, room.isSideA(sid) ? room.getPlayerAUserId() : room.getPlayerBUserId(), data);
 
-        boolean ok;
-        Map<String, Object> movePayload = new HashMap<>();
-        if (room.getGameType() == MiniRoom.GameType.GOMOKU) {
-            Number xNum = (Number) data.get("x");
-            Number yNum = (Number) data.get("y");
-            if (xNum == null || yNum == null) {
-                sendError(ws, seq, "缺少坐标");
-                return;
-            }
-            int color = room.isSideA(sid) ? GomokuBoard.BLACK : GomokuBoard.WHITE;
-            ok = room.getGomoku().place(xNum.intValue(), yNum.intValue(), color);
-            if (!ok) {
-                sendError(ws, seq, "非法落子");
-                return;
-            }
-            movePayload.put("x", xNum.intValue());
-            movePayload.put("y", yNum.intValue());
-            movePayload.put("color", color);
-            movePayload.put("turn", room.getGomoku().getTurn());
-            movePayload.put("finished", room.getGomoku().isFinished());
-            movePayload.put("winner", room.getGomoku().getWinner());
-        } else {
-            Number fr = (Number) data.get("fr");
-            Number fc = (Number) data.get("fc");
-            Number tr = (Number) data.get("tr");
-            Number tc = (Number) data.get("tc");
-            if (fr == null || fc == null || tr == null || tc == null) {
-                sendError(ws, seq, "缺少走法");
-                return;
-            }
-            boolean asRed = room.isSideA(sid);
-            ok = room.getChess().move(fr.intValue(), fc.intValue(), tr.intValue(), tc.intValue(), asRed);
-            if (!ok) {
-                sendError(ws, seq, "非法走法");
-                return;
-            }
-            movePayload.put("fr", fr.intValue());
-            movePayload.put("fc", fc.intValue());
-            movePayload.put("tr", tr.intValue());
-            movePayload.put("tc", tc.intValue());
-            movePayload.put("board", room.getChess().boardString());
-            movePayload.put("redTurn", room.getChess().isRedTurn());
-            movePayload.put("finished", room.getChess().isFinished());
-            movePayload.put("winner", room.getChess().getWinner());
-            movePayload.put("reason", room.getChess().getEndReason());
-        }
-
-        sendOk(ws, "move", seq, "ok", movePayload);
-        broadcast(room, "move", movePayload, sid);
-
-        if (room.getGameType() == MiniRoom.GameType.GOMOKU && room.getGomoku().isFinished()) {
-            finishRoom(room, gomokuResult(room));
-        } else if (room.getGameType() == MiniRoom.GameType.CHESS && room.getChess().isFinished()) {
-            finishRoom(room, chessResult(room));
+        sendOk(ws, "move", seq, "ok", result.getPayload());
+        broadcast(room, "move", result.getPayload(), sid);
+        if (engine.isFinished()) {
+            finishRoom(room, engine.gameResult());
+        } else if (room.isBotGame()) {
+            scheduleBotMove(room);
         }
     }
 
+    private void scheduleBotMove(MiniRoom room) {
+        if (botScheduler.isShutdown()) {
+            return;
+        }
+        botScheduler.schedule(utils.concurrent.thread.DecoratedRunnable.of(() -> {
+            try {
+                if (room.getEngine().isFinished()) {
+                    return;
+                }
+                Map<String, Object> moveData = calculateBotMove(room);
+                if (moveData == null) {
+                    Map<String, Object> res = room.getEngine().resign(false);
+                    finishRoom(room, res);
+                    return;
+                }
+                MiniGameEngine.MoveResult res = room.getEngine().applyMove(moveData, false);
+                if (!res.isOk()) {
+                    return;
+                }
+                room.getReplayTape().record(1, room.getPlayerBUserId(), moveData);
+                broadcast(room, "move", res.getPayload(), null);
+                if (room.getEngine().isFinished()) {
+                    finishRoom(room, room.getEngine().gameResult());
+                }
+            } catch (Exception e) {
+                logger.error("AI 走步异常, roomId: {}", room.getRoomId(), e);
+            }
+        }, "MiniGame-BotMove"), 350, TimeUnit.MILLISECONDS);
+    }
+
+    private Map<String, Object> calculateBotMove(MiniRoom room) {
+        if (room.getGameType() == MiniRoom.GameType.GOMOKU) {
+            GomokuEngine gomoku = (GomokuEngine) room.getEngine();
+            int[] best = GomokuAi.bestMove(gomoku.getBoard().snapshot(), GomokuBoard.WHITE);
+            if (best == null) return null;
+            Map<String, Object> d = new HashMap<>();
+            d.put("x", best[0]);
+            d.put("y", best[1]);
+            return d;
+        } else if (room.getGameType() == MiniRoom.GameType.CHESS) {
+            ChessEngine chess = (ChessEngine) room.getEngine();
+            int[] best = ChessAi.bestMove(chess.getBoard(), false);
+            if (best == null) return null;
+            Map<String, Object> d = new HashMap<>();
+            d.put("fr", best[0]);
+            d.put("fc", best[1]);
+            d.put("tr", best[2]);
+            d.put("tc", best[3]);
+            return d;
+        }
+        return null;
+    }
+
+    /**
+     * 处理认输。
+     */
     private void handleResign(WebSocketSession ws, int seq) {
         String sid = requireAuth(ws, seq);
         if (sid == null) {
@@ -289,32 +363,19 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
             sendError(ws, seq, "不在对局中");
             return;
         }
-        if (room.getGameType() == MiniRoom.GameType.GOMOKU) {
-            GomokuBoard b = room.getGomoku();
-            if (b.isFinished()) {
-                sendError(ws, seq, "对局已结束");
-                return;
-            }
-            // 认输：对手获胜
-            int winner = room.isSideA(sid) ? GomokuBoard.WHITE : GomokuBoard.BLACK;
-            Map<String, Object> result = new HashMap<>();
-            result.put("winner", winner);
-            result.put("reason", "认输");
-            result.put("finished", true);
-            sendOk(ws, "resign", seq, "ok", null);
-            finishRoom(room, result);
-            return;
-        }
-        ChessBoard c = room.getChess();
-        if (c.isFinished()) {
+        MiniGameEngine engine = room.getEngine();
+        if (engine.isFinished()) {
             sendError(ws, seq, "对局已结束");
             return;
         }
-        c.resign(room.isSideA(sid));
+        Map<String, Object> result = engine.resign(room.isSideA(sid));
         sendOk(ws, "resign", seq, "ok", null);
-        finishRoom(room, chessResult(room));
+        finishRoom(room, result);
     }
 
+    /**
+     * 处理离开房间。
+     */
     private void handleLeave(WebSocketSession ws, int seq) {
         String sid = requireAuth(ws, seq);
         if (sid == null) {
@@ -331,31 +392,41 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
         sendOk(ws, "leave", seq, "ok", null);
     }
 
+    /**
+     * 处理断连或逃跑离开。
+     */
     private void handleDisconnect(MiniRoom room, String sid) {
         if (!rooms.containsKey(room.getRoomId())) {
             return;
         }
-        Map<String, Object> result = new HashMap<>();
-        result.put("reason", "对手离开");
-        result.put("finished", true);
-        if (room.getGameType() == MiniRoom.GameType.GOMOKU) {
-            if (!room.getGomoku().isFinished()) {
-                result.put("winner", room.isSideA(sid) ? GomokuBoard.WHITE : GomokuBoard.BLACK);
-                finishRoom(room, result);
-            } else {
-                cleanupRoom(room);
-            }
+        MiniGameEngine engine = room.getEngine();
+        if (!engine.isFinished()) {
+            Map<String, Object> result = engine.resign(room.isSideA(sid));
+            result.put("reason", "对手离开");
+            finishRoom(room, result);
         } else {
-            if (!room.getChess().isFinished()) {
-                room.getChess().resign(room.isSideA(sid));
-                finishRoom(room, chessResult(room));
-            } else {
-                cleanupRoom(room);
-            }
+            cleanupRoom(room);
         }
     }
 
     private void finishRoom(MiniRoom room, Map<String, Object> result) {
+        room.getReplayTape().finish();
+
+        // 基于标准 ELO 胜率模型与动态 K 因子结算双方新天梯积分
+        String winner = (String) result.get("winner");
+        double scoreA = "draw".equalsIgnoreCase(winner) ? 0.5 : "A".equalsIgnoreCase(winner) ? 1.0 : 0.0;
+        double scoreB = 1.0 - scoreA;
+        int newRatingA = EloRatingCalculator.calculateNewRating(room.getPlayerARating(), room.getPlayerBRating(), scoreA, 15);
+        int newRatingB = EloRatingCalculator.calculateNewRating(room.getPlayerBRating(), room.getPlayerARating(), scoreB, 15);
+        userEloRatings.put(room.getPlayerAUserId(), newRatingA);
+        userEloRatings.put(room.getPlayerBUserId(), newRatingB);
+
+        result.put("ratingA", newRatingA);
+        result.put("ratingB", newRatingB);
+        result.put("ratingDeltaA", newRatingA - room.getPlayerARating());
+        result.put("ratingDeltaB", newRatingB - room.getPlayerBRating());
+        result.put("replayFrames", room.getReplayTape().frameCount());
+
         broadcast(room, "gameOver", result, null);
         cleanupRoom(room);
     }
@@ -366,30 +437,26 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
         sessionRoom.remove(room.getPlayerBSession(), room.getRoomId());
     }
 
+    /**
+     * 匹配成功通知双方。
+     */
     private void notifyMatched(MiniRoom room) {
+        MiniGameEngine engine = room.getEngine();
+        Map<String, Object> snap = engine.snapshot();
+
         Map<String, Object> forA = baseMatchInfo(room);
-        forA.put("side", room.getGameType() == MiniRoom.GameType.GOMOKU ? "black" : "red");
+        forA.put("side", engine.sideAName());
         forA.put("youAreA", true);
         forA.put("opponent", room.getPlayerBName());
         forA.put("opponentId", room.getPlayerBUserId());
+        forA.putAll(snap);
 
         Map<String, Object> forB = baseMatchInfo(room);
-        forB.put("side", room.getGameType() == MiniRoom.GameType.GOMOKU ? "white" : "black");
+        forB.put("side", engine.sideBName());
         forB.put("youAreA", false);
         forB.put("opponent", room.getPlayerAName());
         forB.put("opponentId", room.getPlayerAUserId());
-
-        if (room.getGameType() == MiniRoom.GameType.GOMOKU) {
-            forA.put("board", room.getGomoku().snapshot());
-            forA.put("turn", room.getGomoku().getTurn());
-            forB.put("board", room.getGomoku().snapshot());
-            forB.put("turn", room.getGomoku().getTurn());
-        } else {
-            forA.put("board", room.getChess().boardString());
-            forA.put("redTurn", room.getChess().isRedTurn());
-            forB.put("board", room.getChess().boardString());
-            forB.put("redTurn", room.getChess().isRedTurn());
-        }
+        forB.putAll(snap);
 
         sendEvent(sessionToWs.get(room.getPlayerASession()), "matched", forA);
         sendEvent(sessionToWs.get(room.getPlayerBSession()), "matched", forB);
@@ -398,24 +465,7 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     private Map<String, Object> baseMatchInfo(MiniRoom room) {
         Map<String, Object> m = new HashMap<>();
         m.put("roomId", room.getRoomId());
-        m.put("game", room.getGameType() == MiniRoom.GameType.GOMOKU ? "gomoku" : "chess");
-        return m;
-    }
-
-    private Map<String, Object> gomokuResult(MiniRoom room) {
-        Map<String, Object> m = new HashMap<>();
-        m.put("winner", room.getGomoku().getWinner());
-        m.put("finished", true);
-        m.put("reason", room.getGomoku().getWinner() == 0 ? "和棋" : "五子连珠");
-        return m;
-    }
-
-    private Map<String, Object> chessResult(MiniRoom room) {
-        Map<String, Object> m = new HashMap<>();
-        m.put("winner", room.getChess().getWinner());
-        m.put("finished", true);
-        m.put("reason", room.getChess().getEndReason());
-        m.put("board", room.getChess().boardString());
+        m.put("game", room.getEngine().gameName());
         return m;
     }
 
@@ -440,8 +490,16 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     }
 
     private void leaveQueueLocked(String sid) {
-        gomokuQueue.removeIf(e -> e.sessionId.equals(sid));
-        chessQueue.removeIf(e -> e.sessionId.equals(sid));
+        int userId = userIdOfSession(sid);
+        if (userId > 0) {
+            gomokuMatchQueue.cancel(userId);
+            chessMatchQueue.cancel(userId);
+        }
+    }
+
+    private int userIdOfSession(String sid) {
+        UserService.UserInfo user = userService.getSession(sid);
+        return user != null ? user.getUserId() : 0;
     }
 
     private String requireAuth(WebSocketSession ws, int seq) {

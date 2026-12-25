@@ -110,13 +110,27 @@ public class AdminController {
     }
 
     @GetMapping("/tables")
-    public ResponseEntity<Map<String, Object>> tables(@RequestParam String sessionId) {
+    public ResponseEntity<Map<String, Object>> tables(@RequestParam String sessionId,
+                                                      @RequestParam(value = "tableId", required = false) Long tableId) {
         UserService.UserInfo user = requireAdmin(sessionId);
         if (user == null) {
             return ResponseEntity.ok(error(403, "需要管理员账号"));
         }
         Map<String, Object> result = lobbyAdminClient.listTables(user.getToken());
         return ResponseEntity.ok(result != null ? result : error(502, "lobby admin 不可用"));
+    }
+
+    @GetMapping("/tables/{tableId}")
+    public ResponseEntity<Map<String, Object>> tableDetail(@PathVariable("tableId") long tableId,
+                                                           @RequestParam(required = false) String sessionId) {
+        // 分布式多进程模式下牌桌位于独立 Game 进程，暂不支持跨进程上帝视角透视，避免前端报 404
+        return ResponseEntity.ok(error(501, "分布式模式下暂不支持跨进程牌桌透视，请使用一体化 Hub 模式"));
+    }
+
+    @PostMapping("/tables/{tableId}/mj-cheat")
+    public ResponseEntity<Map<String, Object>> mjCheat(@PathVariable("tableId") long tableId,
+                                                       @RequestBody(required = false) Map<String, Object> body) {
+        return ResponseEntity.ok(error(501, "分布式模式下暂不支持跨进程麻将换牌调试，请使用一体化 Hub 模式"));
     }
 
     @PostMapping("/robot-matches")

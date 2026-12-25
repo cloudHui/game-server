@@ -1,20 +1,9 @@
 package com.cloud.hub.web.learning.service;
 
-import com.cloud.hub.storage.DataPathResolver;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-
-import javax.annotation.PostConstruct;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -22,21 +11,48 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
+import javax.annotation.PostConstruct;
+import javax.annotation.PreDestroy;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import com.cloud.hub.storage.DataPathResolver;
+import com.cloud.hub.storage.HubSqlitePool;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * 基于 SQLite documents 表的通用 JSON 文档存储层。
  * <p>
- * 保持兼容原有文件系统接口签名，实际将数据全部持久化存储在 SQLite 统一库中，开启 WAL 模式保证读写并发安全。
+ * 保持兼容原有文件系统接口签名，实际将数据全部持久化存储在 SQLite 统一库中，
+ * 通过 {@link HubSqlitePool#openStandalone(String)} 统一托管连接池、WAL 模式与忙等待超时。
  *
  * @author cloud
  */
 @Component
 public class JsonFileStore {
 
+    /** 日志记录器 */
     private static final Logger log = LoggerFactory.getLogger(JsonFileStore.class);
+    /** JSON 序列化与反序列化器 */
     private final ObjectMapper mapper;
+    /** 家庭学习数据根目录 */
     private final Path root;
+    /** SQLite 数据库文件路径（family-learning.sqlite） */
     private final Path database;
+    /** 托管 {@code family-learning.sqlite} 的统一连接池 */
+    private volatile HubSqlitePool pool;
 
+    /**
+     * 构造 JSON 文档 SQLite 存储层。
+     *
+     * @param mapper  Jackson 序列化器
+     * @param dataDir 配置的家庭学习数据目录
+     * @param paths   统一数据路径解析器
+     */
     public JsonFileStore(ObjectMapper mapper,
                          @Value("${family-learning.data-dir}") String dataDir,
                          DataPathResolver paths) {
@@ -46,20 +62,32 @@ public class JsonFileStore {
     }
 
     /**
-     * 容器初始化建表并开启 WAL 预写日志模式。
+     * 容器初始化建池并确保 documents 表已创建。
+     *
+     * @throws IOException 当目录创建或建表失败时抛出
      */
     @PostConstruct
     public void init() throws IOException {
         Files.createDirectories(root);
+        this.pool = HubSqlitePool.openStandalone(database.toString());
         try (Connection connection = connection();
              Statement statement = connection.createStatement()) {
-            statement.execute("PRAGMA journal_mode=WAL");
-            statement.execute("PRAGMA synchronous=NORMAL");
             statement.execute("CREATE TABLE IF NOT EXISTS documents (" +
                     "folder TEXT NOT NULL, item_key TEXT NOT NULL, payload TEXT NOT NULL, " +
                     "updated_at TEXT NOT NULL, PRIMARY KEY(folder, item_key))");
         } catch (SQLException exception) {
             throw new IOException("无法初始化 SQLite 数据库: " + database, exception);
+        }
+    }
+
+    /**
+     * 容器销毁时关闭家庭学习 SQLite 连接池，释放文件句柄。
+     */
+    @PreDestroy
+    public void close() {
+        HubSqlitePool active = this.pool;
+        if (active != null) {
+            active.close();
         }
     }
 
@@ -211,7 +239,13 @@ public class JsonFileStore {
     }
 
     private Connection connection() throws SQLException {
-        return DriverManager.getConnection("jdbc:sqlite:" + database);
+        // 兼容非 Spring 托管的单元测试场景：若未先调用 init()，按需惰性打开独立连接池
+        HubSqlitePool active = this.pool;
+        if (active == null || active.isClosed()) {
+            active = HubSqlitePool.openStandalone(database.toString());
+            this.pool = active;
+        }
+        return active.getConnection();
     }
 
     public static final class Entry<T> {

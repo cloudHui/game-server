@@ -60,6 +60,26 @@ public class HubSqlitePool {
     }
 
     /**
+     * 获取或创建指定路径对应的共享 SQLite 连接池（不初始化大厅/账号核心表）。
+     * <p>
+     * 适用于相册库、家庭学习库等独立业务 SQLite 文件，统一复用 HikariCP 连接池、
+     * WAL 模式、外键约束与忙等待超时参数。
+     *
+     * @param dbPath SQLite 数据库文件路径（相对或绝对路径）
+     * @return 进程内复用的连接池实例
+     * @throws IllegalStateException 当路径非法或连接池初始化失败时抛出
+     */
+    public static HubSqlitePool openStandalone(String dbPath) {
+        String key = resolveCanonicalPath(dbPath);
+        return POOL_CACHE.compute(key, (k, existing) -> {
+            if (existing != null && !existing.isClosed()) {
+                return existing;
+            }
+            return new HubSqlitePool(k);
+        });
+    }
+
+    /**
      * 获取或创建指定路径对应的共享 SQLite 连接池，并确保核心业务表已就绪。
      *
      * @param dbPath SQLite 数据库文件路径（相对或绝对路径）
@@ -67,13 +87,7 @@ public class HubSqlitePool {
      * @throws IllegalStateException 当路径非法或建表失败时抛出
      */
     public static HubSqlitePool open(String dbPath) {
-        String key = resolveCanonicalPath(dbPath);
-        HubSqlitePool pool = POOL_CACHE.compute(key, (k, existing) -> {
-            if (existing != null && !existing.isClosed()) {
-                return existing;
-            }
-            return new HubSqlitePool(k);
-        });
+        HubSqlitePool pool = openStandalone(dbPath);
         pool.ensureCoreSchema();
         return pool;
     }
@@ -160,8 +174,10 @@ public class HubSqlitePool {
             config.setMinimumIdle(1);
             config.setConnectionTimeout(5000);
             config.setIdleTimeout(60000);
-            config.setConnectionInitSql("PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
-            config.setPoolName("Hub-Sqlite-Pool");
+            config.setConnectionInitSql(
+                    "PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
+            // 使用文件名区分池名，避免多 SQLite 库并存时日志与监控指标混淆
+            config.setPoolName("Hub-Sqlite-" + new File(absolutePath).getName());
             return new HikariDataSource(config);
         } catch (RuntimeException e) {
             throw new IllegalStateException("初始化 SQLite 连接池失败: " + absolutePath, e);

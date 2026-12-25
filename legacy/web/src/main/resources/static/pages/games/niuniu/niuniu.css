@@ -1,0 +1,44 @@
+/** 牛牛桌面增量样式（基础座位、牌背、倒计时、结算弹窗统一复用 shared/poker-table.css） */
+body[data-game-type="5"] .action-bar {
+    gap: 10px;
+}
+
+body[data-game-type="5"] .action-btn {
+    padding: 10px 18px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+/* 3张牛身 + 2张牛头 分组间距，取消扇形旋转保持牌面齐整 */
+body[data-game-type="5"] .played-cards .played-face {
+    transform: none;
+    margin-left: -24px;
+}
+
+body[data-game-type="5"] .played-cards .played-face:first-child {
+    margin-left: 0;
+}
+
+.my-cards .hand-row .card.niu-gap,
+body[data-game-type="5"] .played-cards .played-face.niu-gap,
+.settle-hand-cards .played-face.niu-gap {
+    margin-left: 10px !important;
+}
+
+.niu-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 10px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ffd54f, #ef6c00);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+
+.niu-badge.none {
+    background: rgba(60, 60, 60, .82);
+    color: #ddd;
+}

@@ -2,9 +2,9 @@ package com.cloud.hub.web.controller;
 
 import com.cloud.hub.common.annotation.RequiresLogin;
 import com.cloud.hub.framework.security.SecurityUtils;
-import com.cloud.hub.game.arena.ArenaBattleEngine;
-import com.cloud.hub.game.arena.ArenaBattleEngine.Hero;
-import com.cloud.hub.game.arena.ArenaRules;
+import game.arena.ArenaBattleEngine;
+import game.arena.ArenaBattleEngine.Hero;
+import game.arena.ArenaRules;
 import com.cloud.hub.web.arena.ArenaRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -23,7 +23,7 @@ game-server/
 ├── servertool/       统一本地工具与统一 MCP 服务 (端口 18765)
 ├── scripts/          主线运维启停与部署脚本 (hub.sh, mcp.bat, mcp.sh, nginx/, learning/)
 ├── server-deploy/    整机一键部署与远程服务 (Xray/Nginx/Fail2ban/RustDesk)
-├── legacy/           归档区：旧分布式 5 服务、manager、tool-extras 及 legacy/scripts/
+├── legacy/           归档区：旧分布式 5 服务、cluster-common、manager、tool-extras 及 legacy/scripts/
 └── data/             运行时本地数据目录 (lobby.db, learning/)
 ```
 

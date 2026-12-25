@@ -1,5 +1,7 @@
 package web.arena;
 
+import tool.util.IntegerAllocator;
+
 import org.junit.Test;
 
 import java.util.Arrays;

@@ -281,6 +281,10 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             } catch (Exception e) {
                 logger.error("处理操作响应异常, sessionId: {}, seq: {}", sessionId, seq, e);
                 sendError(wsSession, seq, "处理响应失败");
+            } finally {
+                if (tcp != null) {
+                    tcp.release();
+                }
             }
         });
     }

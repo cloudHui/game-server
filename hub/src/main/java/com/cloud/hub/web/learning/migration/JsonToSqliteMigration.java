@@ -1,14 +1,11 @@
 package com.cloud.hub.web.learning.migration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.Instant;
@@ -17,6 +14,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
+import com.cloud.hub.storage.HubSqlitePool;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * 离线数据导入工具：将 JSON 业务数据导入 SQLite 文件存储。
@@ -78,7 +78,8 @@ public final class JsonToSqliteMigration {
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + database)) {
+        HubSqlitePool pool = HubSqlitePool.openStandalone(database.toString());
+        try (Connection connection = pool.getConnection()) {
             connection.setAutoCommit(false);
             try (Statement schema = connection.createStatement()) {
                 schema.execute("CREATE TABLE IF NOT EXISTS documents (" +
@@ -100,6 +101,8 @@ public final class JsonToSqliteMigration {
             connection.commit();
         } catch (Exception exception) {
             throw new IllegalStateException("迁移失败，原 JSON 未被修改: " + exception.getMessage(), exception);
+        } finally {
+            pool.close();
         }
     }
 

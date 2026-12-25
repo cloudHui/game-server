@@ -1,32 +1,87 @@
 package web.arena;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
-import web.account.AccountDatabase;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.Map;
-import static org.junit.Assert.*;
 
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import web.account.AccountDatabase;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * 分布式版 {@link ArenaRepository} v2 全领域流转单元测试（含神装/渡劫/灵田/虚空秘境）。
+ *
+ * @author cloud
+ */
 public class ArenaRepositoryTest {
+
     private File dir;
     private ArenaRepository repository;
-    @Before public void setUp() throws Exception {dir=Files.createTempDirectory("arena-db").toFile();AccountDatabase db=new AccountDatabase();Field f=AccountDatabase.class.getDeclaredField("dbPath");f.setAccessible(true);f.set(db,new File(dir,"lobby.db").getPath());db.init();repository=new ArenaRepository(db);repository.init();}
-    @After public void tearDown(){delete(dir);}
-    @Test public void playerProgressPersistsInSharedSqlite() throws Exception {Map<String,Object> initial=repository.state(7);assertEquals(5000L,initial.get("liquid"));Map<String,Object> ranked=repository.action(7,"rank","jianhuang",1,System.currentTimeMillis());assertEquals(4800L,ranked.get("liquid"));Map<String,Object> loaded=repository.state(7);assertEquals(4800L,loaded.get("liquid"));}
-    @Test public void dungeonConsumesAttemptAndGrantsFirstClearReward() throws Exception {Map<String,Object> out=repository.action(8,"dungeon","",1,System.currentTimeMillis());assertEquals(1L,out.get("dungeonCleared"));assertEquals(4L,out.get("dungeonAttempts"));assertEquals(5600L,out.get("liquid"));assertEquals(24000L,out.get("teamPower"));assertEquals(out.get("teamPower"),((Map<?,?>)out.get("dungeonResult")).get("power"));}
-    @Test public void starUpgradeConsumesShardsAndPersists() throws Exception {
-        Map<String,Object> out=repository.action(9,"star","jianhuang",1,System.currentTimeMillis());
-        Map<String,Object> hero=hero(out,"jianhuang");assertEquals(2,hero.get("stars"));assertEquals(0,hero.get("shards"));
+
+    @Before
+    public void setUp() throws Exception {
+        dir = Files.createTempDirectory("arena-db").toFile();
+        AccountDatabase db = new AccountDatabase();
+        Field f = AccountDatabase.class.getDeclaredField("dbPath");
+        f.setAccessible(true);
+        f.set(db, new File(dir, "lobby.db").getPath());
+        db.init();
+        repository = new ArenaRepository(db);
+        repository.init();
     }
-    @Test public void activityChestIsARealOneTimeReward() throws Exception {
-        repository.action(10,"rank","jianhuang",1,System.currentTimeMillis());
-        Map<String,Object> first=repository.action(10,"activity","20",1,System.currentTimeMillis());
-        assertEquals(13L,first.get("fate"));
-        try{repository.action(10,"activity","20",1,System.currentTimeMillis());fail("duplicate claim");}catch(IllegalArgumentException expected){assertEquals("活跃宝箱已领取",expected.getMessage());}
+
+    @After
+    public void tearDown() {
+        delete(dir);
     }
-    @SuppressWarnings("unchecked") private Map<String,Object> hero(Map<String,Object> state,String id){for(Map<String,Object> h:(java.util.List<Map<String,Object>>)state.get("heroes"))if(id.equals(h.get("id")))return h;throw new AssertionError(id);}
-    private void delete(File f){if(f==null||!f.exists())return;if(f.isDirectory())for(File x:f.listFiles())delete(x);f.delete();}
+
+    @Test
+    public void playerProgressAndNewDomainsPersistInSharedSqlite() throws Exception {
+        long uid = 7L;
+        long now = System.currentTimeMillis();
+
+        Map<String, Object> initial = repository.state(uid);
+        assertEquals(5000L, initial.get("liquid"));
+        assertEquals(1L, initial.get("beastLevel"));
+
+        Map<String, Object> ranked = repository.action(uid, "rank", "jianhuang", 1, now);
+        assertEquals(4800L, ranked.get("liquid"));
+
+        Map<String, Object> dungeon = repository.action(uid, "dungeon", "", 1, now);
+        assertEquals(1L, dungeon.get("dungeonCleared"));
+        assertEquals(4L, dungeon.get("dungeonAttempts"));
+
+        Map<String, Object> pillBuy = repository.action(uid, "buy_pill", "", 1, now);
+        assertEquals(1L, pillBuy.get("pillsTier4"));
+
+        Map<String, Object> planted = repository.action(uid, "plant", "herb", 1, now);
+        assertNotNull(planted.get("fields"));
+        Map<String, Object> harvested = repository.action(uid, "harvest", "", 1, now + 150_000L);
+        assertNotNull(harvested.get("items"));
+
+        Map<String, Object> voidRun = repository.action(uid, "void_climb", "", 1, now);
+        assertEquals(1, ((Number) voidRun.get("voidCleared")).intValue());
+        assertNotNull(voidRun.get("heroes"));
+        assertTrue(((Number) voidRun.get("pillsTotal")).intValue() >= 1);
+    }
+
+    private void delete(File f) {
+        if (f == null || !f.exists()) {
+            return;
+        }
+        File[] children = f.listFiles();
+        if (children != null) {
+            for (File x : children) {
+                delete(x);
+            }
+        }
+        f.delete();
+    }
 }

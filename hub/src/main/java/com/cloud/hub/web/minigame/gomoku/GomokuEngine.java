@@ -1,5 +1,7 @@
 package com.cloud.hub.web.minigame.gomoku;
 
+import game.minigame.gomoku.GomokuBoard;
+
 import java.util.HashMap;
 import java.util.Map;
 

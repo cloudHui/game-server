@@ -1,8 +1,8 @@
 package com.cloud.hub.lobby.manager.table;
 
 import com.cloud.hub.lobby.db.CustomRoomRepository;
-import com.cloud.hub.lobby.db.SqliteDatabase;
 import com.cloud.hub.lobby.manager.User;
+import com.cloud.hub.storage.HubSqlitePool;
 import model.tablemodel.RobotRoomTemplates;
 import model.tablemodel.TableModel;
 import org.slf4j.Logger;
@@ -33,8 +33,8 @@ public class LobbyTableManager {
 
     /** Excel 与本地配表加载器 */
     private TableConfigManager configManager;
-    /** 自定义房间持久化仓储 */
-    private final CustomRoomRepository customRoomRepository;
+    /** 自定义房间持久化仓储（随统一连接池初始化装配） */
+    private CustomRoomRepository customRoomRepository;
     /** 房间模板 ID -> 桌子 ID -> 桌子详情 映射表 */
     private final Map<Integer, Map<Long, TableInfo>> roomTables = new ConcurrentHashMap<>();
     /** 桌子全局唯一 ID -> 桌子详情 快速检索映射表 */
@@ -44,7 +44,6 @@ public class LobbyTableManager {
 
     private LobbyTableManager() {
         configManager = new TableConfigManager();
-        customRoomRepository = new CustomRoomRepository(SqliteDatabase.getInstance());
     }
 
     /**
@@ -72,7 +71,7 @@ public class LobbyTableManager {
      * 使用默认目录解析初始化模板加载、配置监听与内置机器人房间注册。
      */
     public synchronized void init() {
-        init(null);
+        init(null, null);
     }
 
     /**
@@ -81,6 +80,19 @@ public class LobbyTableManager {
      * @param configDir 配置文件目录路径，为 null 时回退默认路径解析
      */
     public synchronized void init(String configDir) {
+        init(configDir, null);
+    }
+
+    /**
+     * 使用显式配置目录与统一共享 SQLite 连接池初始化模板加载、配置监听与内置机器人房间注册。
+     *
+     * @param configDir 配置文件目录路径，为 null 时回退默认路径解析
+     * @param pool      进程内共享 SQLite 连接池，为 null 时跳过历史自定义房库表清理
+     */
+    public synchronized void init(String configDir, HubSqlitePool pool) {
+        if (pool != null) {
+            this.customRoomRepository = new CustomRoomRepository(pool);
+        }
         if (configDir != null && !configDir.trim().isEmpty()) {
             // 显式目录优先于历史 System Property，避免进程内全局状态污染
             configManager.stopWatch();
@@ -93,7 +105,9 @@ public class LobbyTableManager {
             throw new RuntimeException("加载配置文件失败: " + dirHint);
         }
         // 历史自定义模板曾污染房间列表；官方只保留 Excel + 内置机器人房间。
-        customRoomRepository.disableAll();
+        if (customRoomRepository != null) {
+            customRoomRepository.disableAll();
+        }
         // 内置机器人模板不落库，服务启动时始终注册，保证大厅和游戏服都能看到。
         RobotRoomTemplates.register(configManager::putRuntimeModel);
         configManager.startWatch();

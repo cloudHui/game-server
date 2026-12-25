@@ -1,78 +1,149 @@
 package web.handler;
 
+import com.google.protobuf.Message;
+import msg.registor.message.GMsg;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import proto.GameProto;
+
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.google.protobuf.Message;
-import msg.registor.message.GMsg;
-import proto.GameProto;
-
 /**
- * 将 Gate 推送的 Protobuf 转为前端 WebSocket JSON，独立于连接管理，便于复用与单测。
+ * 将网关推送的 Protobuf 数据结构序列化为前端可直接识别的 WebSocket JSON 结构。
+ * <p>
+ * 基于 {@link PushMapping} 方法注解在类加载时自动反射扫描注册，解耦连接管理与协议转换。
+ *
+ * @author cloud
  */
-final class GameWsPushFormatter {
+public final class GameWsPushFormatter {
+
+    private static final Logger logger = LoggerFactory.getLogger(GameWsPushFormatter.class);
 
     private GameWsPushFormatter() {
     }
 
-    static String pushAction(int msgId) {
-        if (msgId == GMsg.NOT_CARD) return "notCard";
-        if (msgId == GMsg.NOT_OP) return "notOp";
-        if (msgId == GMsg.ACK_OP) return "ackOp";
-        if (msgId == GMsg.NOT_STATE || msgId == GMsg.NOT_TABLE_STATE) return "notState";
-        if (msgId == GMsg.NOT_RESULT) return "notResult";
-        if (msgId == GMsg.MJ_TILE_NOT) return "notMjState";
-        if (msgId == GMsg.NOT_ROUND_RESULT) return "notRoundResult";
-        if (msgId == GMsg.NOT_GAME_RESULT) return "notGameResult";
-        if (msgId == GMsg.ACK_ENTER_TABLE_MSG) return "seatUpdate";
-        return null;
+    /** 推送消息格式化函数接口 */
+    @FunctionalInterface
+    private interface PushFormatter {
+        Object format(Message proto);
     }
 
-    static Object formatPush(int msgId, Message proto) {
-        if (proto instanceof GameProto.AckEnterTable) {
-            GameProto.AckEnterTable ack = (GameProto.AckEnterTable) proto;
-            Map<String, Object> m = new HashMap<>();
-            m.put("players", formatPlayers(ack.getPlayersList(), 0));
-            if (ack.hasTableInfo()) {
-                m.put("tableInfo", formatTableInfo(ack.getTableInfo()));
+    /** 单条注册项 */
+    private static final class PushEntry {
+        final String action;
+        final PushFormatter formatter;
+
+        PushEntry(String action, PushFormatter formatter) {
+            this.action = action;
+            this.formatter = formatter;
+        }
+    }
+
+    /** msgId 到推送处理实体的映射表 */
+    private static final Map<Integer, PushEntry> PUSH_REGISTRY = new HashMap<>();
+
+    static {
+        initPushMappings();
+    }
+
+    /**
+     * 反射扫描所有带有 @PushMapping 的格式化方法并注册。
+     */
+    private static void initPushMappings() {
+        for (Method method : GameWsPushFormatter.class.getDeclaredMethods()) {
+            PushMapping mapping = method.getAnnotation(PushMapping.class);
+            if (mapping == null) {
+                continue;
             }
-            return m;
+            method.setAccessible(true);
+            registerMapping(method, mapping);
         }
-        if (proto instanceof GameProto.NotCard) {
-            return formatNotCard((GameProto.NotCard) proto);
-        }
-        if (proto instanceof GameProto.NotOperation) {
-            return formatNotOp((GameProto.NotOperation) proto);
-        }
-        if (proto instanceof GameProto.AckOp) {
-            return formatAckOp((GameProto.AckOp) proto);
-        }
-        if (proto instanceof GameProto.NotTableState) {
-            GameProto.NotTableState state = (GameProto.NotTableState) proto;
-            Map<String, Object> m = new HashMap<>();
-            m.put("state", state.getState());
-            m.put("currentRound", state.getCurrentRound());
-            m.put("totalRounds", state.getTotalRounds());
-            return m;
-        }
-        if (proto instanceof GameProto.NotResult) {
-            return formatNotResult((GameProto.NotResult) proto);
-        }
-        if (proto instanceof GameProto.NotMjState) {
-            return formatNotMjState((GameProto.NotMjState) proto);
-        }
-        if (proto instanceof GameProto.NotRoundResult) {
-            return formatNotRoundResult((GameProto.NotRoundResult) proto);
-        }
-        if (proto instanceof GameProto.NotGameResult) {
-            return formatNotGameResult((GameProto.NotGameResult) proto);
-        }
-        return new HashMap<>();
+        logger.info("GameWsPushFormatter 自动绑定完成，注册项数量: {}", PUSH_REGISTRY.size());
     }
 
-    static List<Map<String, Object>> formatPlayers(List<GameProto.Player> players, int currentRoleId) {
+    /**
+     * 注册单个方法的映射关系。
+     */
+    private static void registerMapping(Method method, PushMapping mapping) {
+        Class<?> paramType = method.getParameterTypes().length > 0 ? method.getParameterTypes()[0] : null;
+        PushFormatter formatter = proto -> {
+            if (paramType != null && !paramType.isInstance(proto)) {
+                logger.warn("推送消息类型不匹配: method={}, expected={}, actual={}",
+                        method.getName(), paramType.getSimpleName(), proto != null ? proto.getClass().getSimpleName() : "null");
+                return Collections.emptyMap();
+            }
+            try {
+                return method.invoke(null, proto);
+            } catch (Exception e) {
+                logger.error("执行推送格式化失败: {}", method.getName(), e);
+                return Collections.emptyMap();
+            }
+        };
+        if (mapping.values().length > 0) {
+            for (int msgId : mapping.values()) {
+                PUSH_REGISTRY.put(msgId, new PushEntry(mapping.action(), formatter));
+            }
+        } else if (mapping.value() != 0) {
+            PUSH_REGISTRY.put(mapping.value(), new PushEntry(mapping.action(), formatter));
+        }
+    }
+
+    /**
+     * 获取指定消息 ID 对应的 action 动作名。
+     *
+     * @param msgId 协议消息 ID
+     * @return 对应的 action 名，未注册返回 null
+     */
+    public static String pushAction(int msgId) {
+        PushEntry entry = PUSH_REGISTRY.get(msgId);
+        return entry != null ? entry.action : null;
+    }
+
+    /**
+     * 将网关 Protobuf 消息转为前端 JSON 字典对象。
+     *
+     * @param msgId 消息 ID
+     * @param proto Protobuf 对象
+     * @return 转换后的字典对象
+     */
+    public static Object formatPush(int msgId, Message proto) {
+        PushEntry entry = PUSH_REGISTRY.get(msgId);
+        if (entry == null || proto == null) {
+            return new HashMap<>();
+        }
+        return entry.formatter.format(proto);
+    }
+
+    @PushMapping(value = GMsg.ACK_ENTER_TABLE_MSG, action = "seatUpdate")
+    private static Map<String, Object> formatEnterTable(GameProto.AckEnterTable ack) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("players", formatPlayers(ack.getPlayersList(), 0));
+        if (ack.hasTableInfo()) {
+            m.put("tableInfo", formatTableInfo(ack.getTableInfo()));
+        }
+        return m;
+    }
+
+    @PushMapping(values = {GMsg.NOT_STATE, GMsg.NOT_TABLE_STATE}, action = "notState")
+    private static Map<String, Object> formatNotTableState(GameProto.NotTableState state) {
+        Map<String, Object> m = new HashMap<>();
+        m.put("state", state.getState());
+        m.put("stateStart", state.getStateStart());
+        m.put("stateDuration", state.getStateDuration());
+        m.put("currentRound", state.getCurrentRound());
+        m.put("totalRounds", state.getTotalRounds());
+        return m;
+    }
+
+    /**
+     * 格式化玩家列表展示数据。
+     */
+    public static List<Map<String, Object>> formatPlayers(List<GameProto.Player> players, int currentRoleId) {
         List<Map<String, Object>> result = new ArrayList<>();
         for (GameProto.Player player : players) {
             Map<String, Object> p = new HashMap<>();
@@ -93,7 +164,10 @@ final class GameWsPushFormatter {
         return result;
     }
 
-    static Map<String, Object> formatTableInfo(GameProto.TableInfo tableInfo) {
+    /**
+     * 格式化桌况基础信息。
+     */
+    public static Map<String, Object> formatTableInfo(GameProto.TableInfo tableInfo) {
         Map<String, Object> result = new HashMap<>();
         result.put("roomId", tableInfo.getRoomId());
         result.put("tableId", tableInfo.getTableId());
@@ -103,7 +177,10 @@ final class GameWsPushFormatter {
         return result;
     }
 
-    static Map<String, Object> formatSnapshot(GameProto.AckTableSnapshot n) {
+    /**
+     * 格式化牌桌完整快照（拆分子方法，单方法行数 <= 30）。
+     */
+    public static Map<String, Object> formatSnapshot(GameProto.AckTableSnapshot n) {
         Map<String, Object> m = new HashMap<>();
         m.put("tableId", n.getTableId());
         m.put("gameType", n.getGameType());
@@ -114,8 +191,16 @@ final class GameWsPushFormatter {
         m.put("stateDuration", n.getStateDuration());
         m.put("opSeat", n.getOpSeat());
         m.put("choices", formatOpChoices(n.getChoicesList()));
+        m.put("players", formatSnapshotPlayers(n.getPlayersList()));
+        m.put("discards", formatSnapshotDiscards(n.getDiscardsList()));
+        m.put("exposed", formatSnapshotExposed(n.getExposedList()));
+        fillSnapshotDetails(m, n);
+        return m;
+    }
+
+    private static List<Map<String, Object>> formatSnapshotPlayers(List<GameProto.SnapshotPlayer> list) {
         List<Map<String, Object>> players = new ArrayList<>();
-        for (GameProto.SnapshotPlayer p : n.getPlayersList()) {
+        for (GameProto.SnapshotPlayer p : list) {
             Map<String, Object> x = new HashMap<>();
             x.put("roleId", p.getRoleId());
             x.put("position", p.getSeat());
@@ -126,25 +211,34 @@ final class GameWsPushFormatter {
             x.put("cards", new ArrayList<>(p.getCardsList()));
             players.add(x);
         }
-        m.put("players", players);
+        return players;
+    }
+
+    private static List<Map<String, Object>> formatSnapshotDiscards(List<GameProto.SnapshotDiscard> list) {
         List<Map<String, Object>> discards = new ArrayList<>();
-        for (GameProto.SnapshotDiscard d : n.getDiscardsList()) {
+        for (GameProto.SnapshotDiscard d : list) {
             Map<String, Object> x = new HashMap<>();
             x.put("seat", d.getSeat());
             x.put("tileId", d.getTileId());
             x.put("sequence", d.getSequence());
             discards.add(x);
         }
-        m.put("discards", discards);
+        return discards;
+    }
+
+    private static List<Map<String, Object>> formatSnapshotExposed(List<GameProto.SnapshotExposed> list) {
         List<Map<String, Object>> exposed = new ArrayList<>();
-        for (GameProto.SnapshotExposed e : n.getExposedList()) {
+        for (GameProto.SnapshotExposed e : list) {
             Map<String, Object> x = new HashMap<>();
             x.put("seat", e.getSeat());
             x.put("type", e.getType().toStringUtf8());
             x.put("tileIds", new ArrayList<>(e.getTileIdsList()));
             exposed.add(x);
         }
-        m.put("exposed", exposed);
+        return exposed;
+    }
+
+    private static void fillSnapshotDetails(Map<String, Object> m, GameProto.AckTableSnapshot n) {
         m.put("drawnTile", n.getDrawnTile());
         m.put("pendingDiscardTile", n.getPendingDiscardTile());
         m.put("pendingDiscardSeat", n.getPendingDiscardSeat());
@@ -154,7 +248,9 @@ final class GameWsPushFormatter {
         m.put("dealerSeat", n.getDealerSeat());
         m.put("bottomCards", new ArrayList<>(n.getBottomCardsList()));
         List<Integer> lastCards = new ArrayList<>();
-        for (GameProto.Card c : n.getLastCards().getCardsList()) lastCards.add(c.getValue());
+        for (GameProto.Card c : n.getLastCards().getCardsList()) {
+            lastCards.add(c.getValue());
+        }
         m.put("lastCards", lastCards);
         m.put("lastPlaySeat", n.getLastPlaySeat());
         m.put("passSeats", new ArrayList<>(n.getPassSeatsList()));
@@ -163,9 +259,9 @@ final class GameWsPushFormatter {
         m.put("robMultiplier", n.getRobMultiplier());
         m.put("bombMultiplier", n.getBombMultiplier());
         m.put("currentMultiplier", n.getCurrentMultiplier());
-        return m;
     }
 
+    @PushMapping(value = GMsg.ACK_OP, action = "ackOp")
     private static Map<String, Object> formatAckOp(GameProto.AckOp ack) {
         Map<String, Object> m = new HashMap<>();
         m.put("opId", ack.getOpId());
@@ -187,6 +283,7 @@ final class GameWsPushFormatter {
         return m;
     }
 
+    @PushMapping(value = GMsg.NOT_CARD, action = "notCard")
     private static Map<String, Object> formatNotCard(GameProto.NotCard n) {
         Map<String, Object> m = new HashMap<>();
         List<Map<String, Object>> nCards = new ArrayList<>();
@@ -206,6 +303,7 @@ final class GameWsPushFormatter {
         return m;
     }
 
+    @PushMapping(value = GMsg.NOT_OP, action = "notOp")
     private static Map<String, Object> formatNotOp(GameProto.NotOperation n) {
         Map<String, Object> m = new HashMap<>();
         m.put("opSeat", n.getOpSeat());
@@ -214,6 +312,7 @@ final class GameWsPushFormatter {
         return m;
     }
 
+    @PushMapping(value = GMsg.NOT_RESULT, action = "notResult")
     private static Map<String, Object> formatNotResult(GameProto.NotResult n) {
         Map<String, Object> m = new HashMap<>();
         m.put("winner", n.getWinner());
@@ -239,6 +338,7 @@ final class GameWsPushFormatter {
         return m;
     }
 
+    @PushMapping(value = GMsg.MJ_TILE_NOT, action = "notMjState")
     private static Map<String, Object> formatNotMjState(GameProto.NotMjState n) {
         Map<String, Object> m = new HashMap<>();
         m.put("opSeat", n.getOpSeat());
@@ -273,6 +373,7 @@ final class GameWsPushFormatter {
         return choices;
     }
 
+    @PushMapping(value = GMsg.NOT_ROUND_RESULT, action = "notRoundResult")
     private static Map<String, Object> formatNotRoundResult(GameProto.NotRoundResult n) {
         Map<String, Object> m = new HashMap<>();
         m.put("round", n.getRound());
@@ -280,40 +381,45 @@ final class GameWsPushFormatter {
         m.put("fan", n.getFan());
         m.put("winType", n.getWinType().toStringUtf8());
         m.put("winTile", n.getWinTile());
+        m.put("seatScores", formatSeatScores(n.getSeatScoresList()));
+        m.put("totalScores", formatSeatScores(n.getTotalScoresList()));
+        m.put("hands", formatHands(n.getHandsList()));
+        m.put("seatExposed", formatSeatExposed(n.getSeatExposedList()));
+        return m;
+    }
+
+    private static List<Map<String, Object>> formatSeatScores(List<GameProto.SeatScore> list) {
         List<Map<String, Object>> scores = new ArrayList<>();
-        for (GameProto.SeatScore s : n.getSeatScoresList()) {
+        for (GameProto.SeatScore s : list) {
             Map<String, Object> sc = new HashMap<>();
             sc.put("seat", s.getSeat());
             sc.put("score", s.getScore());
             scores.add(sc);
         }
-        m.put("seatScores", scores);
-        List<Map<String, Object>> totals = new ArrayList<>();
-        for (GameProto.SeatScore s : n.getTotalScoresList()) {
-            Map<String, Object> sc = new HashMap<>();
-            sc.put("seat", s.getSeat());
-            sc.put("score", s.getScore());
-            totals.add(sc);
-        }
-        m.put("totalScores", totals);
+        return scores;
+    }
+
+    private static List<Map<String, Object>> formatHands(List<GameProto.HandInfo> list) {
         List<Map<String, Object>> hands = new ArrayList<>();
-        for (GameProto.HandInfo h : n.getHandsList()) {
+        for (GameProto.HandInfo h : list) {
             Map<String, Object> hi = new HashMap<>();
             hi.put("seat", h.getSeat());
             hi.put("handTiles", h.getHandTilesList());
             hi.put("exposed", formatExposedList(h.getExposedList()));
             hands.add(hi);
         }
-        m.put("hands", hands);
+        return hands;
+    }
+
+    private static List<Map<String, Object>> formatSeatExposed(List<GameProto.SeatExposed> list) {
         List<Map<String, Object>> seatExposed = new ArrayList<>();
-        for (GameProto.SeatExposed se : n.getSeatExposedList()) {
+        for (GameProto.SeatExposed se : list) {
             Map<String, Object> row = new HashMap<>();
             row.put("seat", se.getSeat());
             row.put("exposed", formatExposedList(se.getExposedList()));
             seatExposed.add(row);
         }
-        m.put("seatExposed", seatExposed);
-        return m;
+        return seatExposed;
     }
 
     private static List<Map<String, Object>> formatExposedList(List<GameProto.ExposedInfo> list) {
@@ -327,18 +433,12 @@ final class GameWsPushFormatter {
         return out;
     }
 
+    @PushMapping(value = GMsg.NOT_GAME_RESULT, action = "notGameResult")
     private static Map<String, Object> formatNotGameResult(GameProto.NotGameResult n) {
         Map<String, Object> m = new HashMap<>();
         m.put("totalRounds", n.getTotalRounds());
         m.put("completedRounds", n.getCompletedRounds());
-        List<Map<String, Object>> totals = new ArrayList<>();
-        for (GameProto.SeatScore s : n.getTotalScoresList()) {
-            Map<String, Object> sc = new HashMap<>();
-            sc.put("seat", s.getSeat());
-            sc.put("score", s.getScore());
-            totals.add(sc);
-        }
-        m.put("totalScores", totals);
+        m.put("totalScores", formatSeatScores(n.getTotalScoresList()));
         List<Map<String, Object>> rounds = new ArrayList<>();
         for (GameProto.RoundSummary r : n.getRoundsList()) {
             Map<String, Object> rs = new HashMap<>();
@@ -346,6 +446,7 @@ final class GameWsPushFormatter {
             rs.put("winnerSeat", r.getWinnerSeat());
             rs.put("fan", r.getFan());
             rs.put("winType", r.getWinType().toStringUtf8());
+            rs.put("seatScores", formatSeatScores(r.getSeatScoresList()));
             rounds.add(rs);
         }
         m.put("rounds", rounds);

@@ -6,6 +6,10 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -24,6 +28,8 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 
 import com.gamer.data.file.config.PathConfig;
 import com.gamer.data.file.utils.SysFiles;
@@ -128,6 +134,9 @@ public final class CmdPanel {
     /** 一键执行的总耗时。 */
     private static double protocolBatchDurationSec;
 
+    /** 上次成功一键执行的总耗时（秒）。 */
+    private static double protocolBatchLastSuccessSec;
+
     /** 一键执行的显示状态。 */
     private static String protocolBatchStatus = "空闲";
 
@@ -162,15 +171,12 @@ public final class CmdPanel {
     private static JComboBox<String> pathComboBox;
     /** 命令下拉框。 */
     private static JComboBox<String> commandComboBox;
-    /** 自定义页「选择目录」；固定页签禁用。 */
+    /** 自定义 CMD「选择目录」按钮。 */
     private static JButton chooseDirButton;
     /** 任务日志页签。 */
     private static JTabbedPane taskLogTabs;
     /** 页签根面板。 */
     private static JPanel cmdPanel;
-
-    /** 路径/命令框上次是否为自定义可编辑，用于跳过重复 setEnabled。 */
-    private static boolean lastCustomInputsEnabled = true;
 
     private CmdPanel() {}
 
@@ -188,7 +194,6 @@ public final class CmdPanel {
         taskLogTabs = ViewUi.logTabs();
         cmdPanel = new JPanel(new BorderLayout(8, 8));
         ViewUi.page(cmdPanel);
-        taskLogTabs.addChangeListener(e -> syncCustomInputs());
         cmdPanel.add(ViewUi.splitH(ViewUi.scroll(buildNorthPanel()), taskLogTabs, 0.4), BorderLayout.CENTER);
         cmdPanel.add(Logs.execBar(taskLogTabs, "快捷按钮切到对应页签并执行；底部「执行」复跑当前页。", "[SYSTEM] 已手动清空当前任务日志"),
             BorderLayout.SOUTH);
@@ -236,6 +241,44 @@ public final class CmdPanel {
         combo.setPreferredSize(new Dimension(260, 26));
         combo.setMinimumSize(new Dimension(0, 26));
         ViewUi.popupOnClick(combo);
+        bindSelectCustomTab(combo);
+    }
+
+    /**
+     * 绑定自定义输入下拉框：仅响应用户主动交互（点击、按键输入或展开下拉）时切到「自定义」页签，
+     * 不监听 focusGained，避免切回窗口或切换主页签时被系统自动恢复焦点误拉回。
+     *
+     * @param combo
+     *            下拉框
+     */
+    private static void bindSelectCustomTab(JComboBox<String> combo) {
+        Component editor = combo.getEditor().getEditorComponent();
+        if (editor != null) {
+            editor.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    selectCustomTab();
+                }
+            });
+            editor.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyTyped(KeyEvent e) {
+                    selectCustomTab();
+                }
+            });
+        }
+        combo.addPopupMenuListener(new PopupMenuListener() {
+            @Override
+            public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                selectCustomTab();
+            }
+
+            @Override
+            public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {}
+
+            @Override
+            public void popupMenuCanceled(PopupMenuEvent e) {}
+        });
     }
 
     /** 一张通栏：常用 / 协议 / MCP 各一行。测服/下载/端口在「任务」页。 */
@@ -314,7 +357,7 @@ public final class CmdPanel {
         gbc.weightx = 1;
         fields.add(commandComboBox, gbc);
 
-        return ViewUi.compactCard("自定义 CMD（仅「自定义」页可改）", fields);
+        return ViewUi.compactCard("自定义 CMD", fields);
     }
 
     private static void enqueueProtocol(CmdShortcut item, boolean batch) {
@@ -370,6 +413,9 @@ public final class CmdPanel {
     /** 结束一键执行（调用方已持 {@link Logs#LOCK}）。 */
     private static void endProtocolBatch(String status) {
         protocolBatchDurationSec = (System.currentTimeMillis() - protocolBatchStartMillis) / 1000.0;
+        if ("成功".equals(status)) {
+            protocolBatchLastSuccessSec = protocolBatchDurationSec;
+        }
         protocolBatchStatus = status;
         protocolBatchIndex = -1;
     }
@@ -378,6 +424,7 @@ public final class CmdPanel {
      * 选择目录后加入 CMD 路径列表并持久化（不加入左侧目录树）。
      */
     private static void onChooseCmdDirectory() {
+        selectCustomTab();
         JFileChooser chooser = new JFileChooser();
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         File defaultDir = SysFiles.workDir();
@@ -400,18 +447,10 @@ public final class CmdPanel {
     }
 
     /**
-     * 仅「自定义」页可改路径/命令；状态未变则跳过 setEnabled。
+     * 将右侧任务日志切换到「自定义」页签。
      */
-    private static void syncCustomInputs() {
-        TaskLogView view = Logs.selected(taskLogTabs);
-        boolean custom = view != null && CUSTOM_CMD_LOG_KEY.equals(view.logKey);
-        if (custom == lastCustomInputsEnabled) {
-            return;
-        }
-        lastCustomInputsEnabled = custom;
-        pathComboBox.setEnabled(custom);
-        commandComboBox.setEnabled(custom);
-        chooseDirButton.setEnabled(custom);
+    private static void selectCustomTab() {
+        Logs.select(Logs.get(CUSTOM_CMD_LOG_KEY));
     }
 
     /**
@@ -719,23 +758,26 @@ public final class CmdPanel {
      *            排队数
      * @param running
      *            执行中数
-     * @param timingPart
-     *            耗时片段
+     * @param currentTaskSec
+     *            当前子任务耗时（秒）
      * @param runCount
      *            累计次数
      * @return 状态栏文本
      */
-    static String protocolBar(int waiting, int running, String timingPart, int runCount) {
+    static String protocolBar(int waiting, int running, double currentTaskSec, int runCount) {
         String status;
         double totalSec;
+        double lastSuccessTotalSec;
         synchronized (Logs.LOCK) {
             status = protocolBatchStatus;
             totalSec = protocolBatchIndex >= 0 ? (System.currentTimeMillis() - protocolBatchStartMillis) / 1000.0
                 : protocolBatchDurationSec;
+            lastSuccessTotalSec = protocolBatchLastSuccessSec;
         }
-        String taskStatus = running > 0 ? "子任务执行中" : waiting > 0 ? "子任务等待中" : "子任务空闲";
-        return String.format(Locale.ROOT, "总任务：%s，%s，总耗时 %s；%s，%s，累计执行 %d 次", status, taskStatus,
-            Logs.formatDurationSec(totalSec), timingPart.isEmpty() ? "" : timingPart, "当前/上次成功耗时见日志", runCount);
+        String taskStatus = running > 0 ? "执行中" : waiting > 0 ? "等待中" : "空闲";
+        return String.format(Locale.ROOT, "总任务：%s，总耗时 %s，上次成功总耗时 %s；当前子任务：%s %s（子任务耗时见日志），累计执行 %d 次", status,
+            Logs.formatDurationSec(totalSec), Logs.formatDurationSec(lastSuccessTotalSec), taskStatus,
+            Logs.formatDurationSec(currentTaskSec), runCount);
     }
 
     /**

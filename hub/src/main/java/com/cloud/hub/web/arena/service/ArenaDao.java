@@ -11,7 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.cloud.hub.game.arena.ArenaRules;
+import game.arena.ArenaRules;
 
 /**
  * 剑气除魔底层数据持久层核心门面 (DAO)。

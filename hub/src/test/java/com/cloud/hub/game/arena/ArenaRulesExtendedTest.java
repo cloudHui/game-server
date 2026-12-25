@@ -1,5 +1,7 @@
 package com.cloud.hub.game.arena;
 
+import game.arena.ArenaRules;
+
 import org.junit.Test;
 import static org.junit.Assert.*;
 

@@ -1,16 +1,19 @@
 package com.cloud.hub.lobby.db;
 
-import model.tablemodel.TableModel;
-import model.tablemodel.TableModelJson;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.cloud.hub.storage.HubSqlitePool;
+
+import model.tablemodel.TableModel;
+import model.tablemodel.TableModelJson;
 
 /**
  * 自定义房间模板数据访问仓储。
@@ -25,16 +28,16 @@ public class CustomRoomRepository {
 
     private static final Logger logger = LoggerFactory.getLogger(CustomRoomRepository.class);
 
-    /** SQLite 数据库连接驱动单例 */
-    private final SqliteDatabase database;
+    /** 统一托管的 SQLite 连接池 */
+    private final HubSqlitePool pool;
 
     /**
      * 构造自定义房间模板仓储。
      *
-     * @param database SQLite 数据库访问实例
+     * @param pool 统一 SQLite 连接池
      */
-    public CustomRoomRepository(SqliteDatabase database) {
-        this.database = database;
+    public CustomRoomRepository(HubSqlitePool pool) {
+        this.pool = pool;
     }
 
     /**
@@ -50,7 +53,7 @@ public class CustomRoomRepository {
         }
         String sql = "INSERT OR REPLACE INTO custom_room(model_id, model_json, game_type, created_by, created_at, enabled)"
                 + " VALUES(?,?,?,?,?,1)";
-        try (Connection conn = database.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = pool.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setInt(1, model.getId());
             ps.setString(2, TableModelJson.toJson(model));
             ps.setInt(3, model.getType());
@@ -71,7 +74,7 @@ public class CustomRoomRepository {
     public List<TableModel> listEnabled() {
         List<TableModel> models = new ArrayList<>();
         String sql = "SELECT model_json FROM custom_room WHERE enabled = 1 ORDER BY model_id";
-        try (Connection conn = database.getConnection(); PreparedStatement ps = conn.prepareStatement(sql);
+        try (Connection conn = pool.getConnection(); PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 TableModel model = TableModelJson.parse(rs.getString(1));
@@ -92,7 +95,7 @@ public class CustomRoomRepository {
      */
     public int disableAll() {
         String sql = "UPDATE custom_room SET enabled = 0 WHERE enabled = 1";
-        try (Connection conn = database.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+        try (Connection conn = pool.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
             int n = ps.executeUpdate();
             if (n > 0) {
                 logger.info("已禁用历史自定义房间模板, count={}", n);

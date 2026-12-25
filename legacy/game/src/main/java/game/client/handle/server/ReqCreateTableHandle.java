@@ -60,7 +60,7 @@ public class ReqCreateTableHandle implements Handler {
                     .setTables(info)
                     .build();
             sender.sendMessage(clientId, SMsg.ACK_CREATE_TABLE_MSG, mapId, response, sequence);
-            logger.info("创建桌子成功, tableId: {}, roomId: {}", table.getTableId(), table.getModel().getId());
+            logger.info("创建桌子成功, tableId: {}, roomId: {}", table.getTableId(), table.getTableModel().getId());
         });
     }
 }

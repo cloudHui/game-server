@@ -25,10 +25,10 @@ import utils.match.EloRatingCalculator;
 import utils.match.MatchResult;
 import utils.match.MatchmakingQueue;
 
-import com.cloud.hub.web.minigame.ai.ChessAi;
-import com.cloud.hub.web.minigame.ai.GomokuAi;
+import game.minigame.ai.ChessAi;
+import game.minigame.ai.GomokuAi;
 import com.cloud.hub.web.minigame.chess.ChessEngine;
-import com.cloud.hub.web.minigame.gomoku.GomokuBoard;
+import game.minigame.gomoku.GomokuBoard;
 import com.cloud.hub.web.minigame.gomoku.GomokuEngine;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;

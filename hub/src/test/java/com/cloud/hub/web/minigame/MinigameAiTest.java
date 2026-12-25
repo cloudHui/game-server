@@ -1,9 +1,9 @@
 package com.cloud.hub.web.minigame;
 
-import com.cloud.hub.web.minigame.ai.ChessAi;
-import com.cloud.hub.web.minigame.ai.GomokuAi;
-import com.cloud.hub.web.minigame.chess.ChessBoard;
-import com.cloud.hub.web.minigame.gomoku.GomokuBoard;
+import game.minigame.ai.ChessAi;
+import game.minigame.ai.GomokuAi;
+import game.minigame.chess.ChessBoard;
+import game.minigame.gomoku.GomokuBoard;
 import org.junit.Test;
 
 import static org.junit.Assert.*;

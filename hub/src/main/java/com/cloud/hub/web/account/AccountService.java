@@ -1,21 +1,26 @@
 package com.cloud.hub.web.account;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import utils.crypto.MD5Utils;
-
-import javax.annotation.PostConstruct;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
+import javax.annotation.PostConstruct;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import utils.crypto.MD5Utils;
 
 /**
  * Web 侧账号鉴权与用户数据管理服务。
@@ -352,7 +357,7 @@ public class AccountService {
     }
 
     /**
-     * 启用或禁用账号。
+     * 启用或禁用账号（按用户名）。
      *
      * @param username 用户名
      * @param enabled  是否启用
@@ -360,6 +365,131 @@ public class AccountService {
      */
     public boolean setEnabled(String username, boolean enabled) {
         return update("UPDATE user SET enabled = ? WHERE username = ?", enabled ? 1 : 0, username);
+    }
+
+    /**
+     * 启用或禁用账号（按用户 ID）。
+     *
+     * @param userId  用户 ID
+     * @param enabled 是否启用
+     * @return true 表示命中并更新成功，false 表示用户不存在
+     */
+    public boolean setEnabledById(long userId, boolean enabled) {
+        return update("UPDATE user SET enabled = ? WHERE id = ?", enabled ? 1 : 0, userId);
+    }
+
+    /**
+     * 查询系统内所有邀请码列表（按创建时间倒序）。
+     *
+     * @return 邀请码展示字典列表
+     * @throws SQLException 数据库查询失败时抛出
+     */
+    public List<Map<String, Object>> listInvites() throws SQLException {
+        List<Map<String, Object>> invites = new ArrayList<>();
+        try (Connection conn = database.getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT * FROM invite ORDER BY id DESC")) {
+            while (rs.next()) {
+                invites.add(mapInviteRow(rs));
+            }
+        }
+        return invites;
+    }
+
+    /**
+     * 创建新的注册邀请码并落库。
+     *
+     * @param createdBy   创建者管理员用户名
+     * @param note        备注信息
+     * @param maxUses     最大可用次数（最小钳位为 1）
+     * @param expiresDays 有效天数（<=0 表示永不过期）
+     * @return 包含 token / expiresAt / maxUses 的新建结果字典
+     * @throws SQLException 落库失败时抛出
+     */
+    public Map<String, Object> createInvite(String createdBy, String note, int maxUses, int expiresDays)
+            throws SQLException {
+        int safeMaxUses = Math.max(1, maxUses);
+        long now = System.currentTimeMillis();
+        Long expiresAt = expiresDays > 0 ? now + expiresDays * 86400000L : null;
+        String token = newToken();
+        String sql = "INSERT INTO invite(token, note, created_by, created_at, expires_at, max_uses, used_count, enabled)"
+                + " VALUES(?,?,?,?,?,?,0,1)";
+        try (Connection conn = database.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, token);
+            ps.setString(2, note == null ? "" : note);
+            ps.setString(3, createdBy);
+            ps.setLong(4, now);
+            if (expiresAt == null) {
+                ps.setNull(5, Types.BIGINT);
+            } else {
+                ps.setLong(5, expiresAt);
+            }
+            ps.setInt(6, safeMaxUses);
+            ps.executeUpdate();
+        }
+        Map<String, Object> created = new LinkedHashMap<>();
+        created.put("token", token);
+        created.put("expiresAt", expiresAt);
+        created.put("maxUses", safeMaxUses);
+        return created;
+    }
+
+    /**
+     * 作废指定邀请码。
+     *
+     * @param token 邀请码 Token
+     * @return true 表示作废成功，false 表示邀请码不存在
+     * @throws SQLException 数据库更新失败时抛出
+     */
+    public boolean revokeInvite(String token) throws SQLException {
+        String sql = "UPDATE invite SET enabled = 0 WHERE token = ?";
+        try (Connection conn = database.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, token == null ? "" : token);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    /**
+     * 重新激活并延长指定邀请码的有效期与可用次数。
+     *
+     * @param token          邀请码 Token
+     * @param expiresDays    新有效天数（<=0 表示永不过期）
+     * @param additionalUses 追加可用次数（最小钳位为 1）
+     * @return true 表示更新成功，false 表示邀请码不存在
+     * @throws SQLException 数据库更新失败时抛出
+     */
+    public boolean reactivateInvite(String token, int expiresDays, int additionalUses) throws SQLException {
+        int safeUses = Math.max(1, additionalUses);
+        Long expiresAt = expiresDays > 0 ? System.currentTimeMillis() + expiresDays * 86400000L : null;
+        String sql = "UPDATE invite SET enabled = 1, expires_at = ?, max_uses = max_uses + ? WHERE token = ?";
+        try (Connection conn = database.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            if (expiresAt == null) {
+                ps.setNull(1, Types.BIGINT);
+            } else {
+                ps.setLong(1, expiresAt);
+            }
+            ps.setInt(2, safeUses);
+            ps.setString(3, token == null ? "" : token);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    private static Map<String, Object> mapInviteRow(ResultSet rs) throws SQLException {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", rs.getLong("id"));
+        row.put("token", rs.getString("token"));
+        row.put("note", rs.getString("note"));
+        row.put("createdBy", rs.getString("created_by"));
+        row.put("createdAt", rs.getLong("created_at"));
+        long expires = rs.getLong("expires_at");
+        row.put("expiresAt", rs.wasNull() ? null : expires);
+        row.put("maxUses", rs.getInt("max_uses"));
+        row.put("usedCount", rs.getInt("used_count"));
+        row.put("enabled", rs.getInt("enabled") == 1);
+        return row;
     }
 
     /**

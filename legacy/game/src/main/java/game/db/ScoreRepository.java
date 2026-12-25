@@ -76,7 +76,7 @@ public class ScoreRepository {
         GameResult.RoundEntry entry = table.getGameResult().getRoundEntries()
                 .get(table.getGameResult().getRoundEntries().size() - 1);
         java.util.List<ScoreRow> rows = new java.util.ArrayList<>();
-        for (int seat = 0; seat < table.getModel().getSeatNum(); seat++) {
+        for (int seat = 0; seat < table.getTableModel().getSeatNum(); seat++) {
             TableUser user = table.getSeatUser(seat);
             if (user != null) rows.add(new ScoreRow(user.getUserId(), seat, entry.getScores()[seat],
                     table.getGameResult().getTotalScore(seat)));

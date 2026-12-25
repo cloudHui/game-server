@@ -395,6 +395,7 @@ cmd_build() {
   command -v mvn >/dev/null 2>&1 || { echo "未找到 mvn"; exit 1; }
   cd "$ROOT"
   local t0="$(date +%s)"
+  build_started_epoch="$t0"
   if [[ "$arg" == "all" ]]; then
     echo "执行: mvn -Plegacy install -DskipTests"
     run_silent_timer "Maven 打包" mvn --batch-mode --show-version -Plegacy install -DskipTests
@@ -416,7 +417,7 @@ cmd_build() {
   done
 
   # Maven 的 copy-dependencies 会排除 com.cloud 内部模块；这里必须显式同步，
-  # 否则业务 JAR 更新后仍可能加载旧的 tool/utils/proto JAR。
+  # 否则业务 JAR 更新后仍可能加载旧的 tool/utils/proto/cluster-common JAR。
   local module lib
   for svc in "${targets[@]}"; do
     [[ "$svc" == "web" ]] && continue
@@ -430,6 +431,12 @@ cmd_build() {
       mkdir -p "$lib"
       cp -f "$jar" "$lib/$module-1.0-SNAPSHOT.jar"
     done
+    jar="$ROOT/legacy/cluster-common/target/cluster-common-1.0-SNAPSHOT.jar"
+    if [[ ! -f "$jar" ]]; then
+      echo "缺少内部模块产物: $jar" >&2
+      return 1
+    fi
+    cp -f "$jar" "$BUILD/$svc/lib/cluster-common-1.0-SNAPSHOT.jar"
   done
 
   if [[ " ${targets[*]} " == *" game "* && ! -f "$BUILD/game/app.properties" ]]; then
@@ -437,17 +444,17 @@ cmd_build() {
     echo "已创建游戏服外置配置: $BUILD/game/app.properties"
   fi
 
-  # 校验改包后的运行时类确实来自最新 tool JAR。
+  # 校验改包后的运行时类确实来自最新 cluster-common JAR。
   for svc in "${targets[@]}"; do
     [[ "$svc" == "web" ]] && continue
-    if ! jar tf "$BUILD/$svc/lib/tool-1.0-SNAPSHOT.jar" | grep -q '^tools/ServerManager.class$'; then
-      echo "$svc 的 tool JAR 校验失败：未找到 tools/ServerManager.class" >&2
+    if ! jar tf "$BUILD/$svc/lib/cluster-common-1.0-SNAPSHOT.jar" | grep -q '^tools/ServerManager.class$'; then
+      echo "$svc 的 cluster-common JAR 校验失败：未找到 tools/ServerManager.class" >&2
       return 1
     fi
   done
 
   if [[ "$arg" != "web" ]]; then
-    echo "内部模块依赖已同步并校验: utils / proto / tool"
+    echo "内部模块依赖已同步并校验: utils / proto / tool / cluster-common"
   fi
 
   # 刷新 tablemodel 配置（与当前 tool 类一致）

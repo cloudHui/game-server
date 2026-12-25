@@ -11,9 +11,9 @@ import org.springframework.context.event.EventListener;
 import com.cloud.hub.game.Game;
 import com.cloud.hub.game.config.GameRuntimeConfig;
 import com.cloud.hub.game.domain.replay.ReplayDirectories;
-import com.cloud.hub.lobby.db.SqliteDatabase;
 import com.cloud.hub.lobby.manager.table.LobbyTableManager;
 import com.cloud.hub.storage.DataPathResolver;
+import com.cloud.hub.storage.HubSqlitePool;
 import com.cloud.hub.web.account.AccountDatabase;
 import com.cloud.hub.web.service.LocalGatewayTransport;
 
@@ -120,16 +120,18 @@ public class HubRuntime {
         ReplayDirectories.configure(paths.resolve(replayDir));
         GameRuntimeConfig.configure(webOfflineTimeoutSeconds, robotDelayMinMs, robotDelayMaxMs);
 
+        HubSqlitePool pool = accountDatabaseBean.getPool();
+        final HubSqlitePool sharedPool = (pool != null && !pool.isClosed())
+                ? pool
+                : HubSqlitePool.open(databasePath);
+
         // 按 STORAGE -> LOBBY -> GAME -> GATEWAY 拓扑顺序编排启停，停服时由 HubLifecycle 逆序释放
         lifecycle.start(Arrays.asList(
                 managed(HubComponent.STORAGE,
-                        () -> {
-                            accountDatabaseBean.getPool();
-                            SqliteDatabase.initialize(databasePath);
-                        },
-                        () -> SqliteDatabase.getInstance().close()),
+                        sharedPool::ensureCoreSchema,
+                        sharedPool::close),
                 managed(HubComponent.LOBBY,
-                        () -> LobbyTableManager.getInstance().init(resolvedConfigDir),
+                        () -> LobbyTableManager.getInstance().init(resolvedConfigDir, sharedPool),
                         () -> LobbyTableManager.getInstance().shutdown()),
                 managed(HubComponent.GAME,
                         () -> Game.getInstance().startEmbedded(databasePath, gameWorkers,

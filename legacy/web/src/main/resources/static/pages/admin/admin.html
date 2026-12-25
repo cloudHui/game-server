@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hub 综合管理系统 - 若依架构风格</title>
+    <title>Hub 综合管理系统</title>
     <link rel="stylesheet" href="./admin.css">
     <link rel="stylesheet" href="./tools.css">
     <link rel="stylesheet" href="../../shared/theme.css">
@@ -513,46 +513,160 @@
                 </section>
             </div>
 
-            <!-- 5. ARPU 查询 (ARPU) -->
+            <!-- 5. ARPU 与移动权益查询 (ARPU) -->
             <div id="panel-arpu" class="panel">
                 <div class="tool-page-head">
                     <div>
-                        <div class="tool-eyebrow">数据工具 / 外部查询</div>
-                        <h2>ARPU 查询分析</h2>
-                        <p>输入手机号查询月度 ARPU，原始返回 JSON 和近 3 / 6 个月平均值集中展示。</p>
+                        <div class="tool-eyebrow">数据工具 / 官方直连</div>
+                        <h2>ARPU 与移动权益查询</h2>
+                        <p>直连北京移动官方接口查询月度 ARPU、批量核对、活动办理资格与业务大全入口。</p>
                     </div>
                     <span class="tool-admin-badge"><i></i>管理员专用</span>
                 </div>
-                <section class="card tool-card arpu-query-card">
-                    <div class="tool-card-head">
-                        <div class="tool-card-title"><span class="tool-card-icon">↗</span><div><h2>查询条件</h2><p>请求固定接口，仅替换 <code>phone_no</code> 参数。</p></div></div>
-                        <span class="tool-step">01</span>
-                    </div>
-                    <div class="arpu-query-row">
-                        <div class="tool-field arpu-phone-field">
-                            <label for="arpuPhone">手机号</label>
-                            <input class="tool-input" id="arpuPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" value="13717949145" placeholder="请输入 11 位手机号">
-                        </div>
-                        <button class="btn tool-primary arpu-query-button" id="arpuQueryButton" type="button" onclick="checkArpu()">查询数据</button>
-                    </div>
-                    <div class="tool-help">外部请求由服务端代理完成，避免浏览器跨域；手机号只用于本次查询，不写入本地存储。</div>
-                    <div class="arpu-request-url" id="arpuRequestUrl" hidden></div>
-                    <div class="msg" id="arpuMsg"></div>
-                </section>
-                <div id="arpuResult" hidden>
-                    <div class="arpu-stats" id="arpuStats"></div>
-                    <section class="card tool-card">
+
+                <div class="arpu-subtabs" id="arpuSubtabs" role="tablist">
+                    <button class="arpu-subtab active" type="button" data-arpu-tab="single" onclick="switchArpuTab('single')">ARPU 查询</button>
+                    <button class="arpu-subtab" type="button" data-arpu-tab="batch" onclick="switchArpuTab('batch')">批量 ARPU</button>
+                    <button class="arpu-subtab" type="button" data-arpu-tab="eligibility" onclick="switchArpuTab('eligibility')">活动资格</button>
+                    <button class="arpu-subtab" type="button" data-arpu-tab="activities" onclick="switchArpuTab('activities')">业务大全</button>
+                </div>
+
+                <!-- 5.1 单号 ARPU -->
+                <div class="arpu-pane active" id="arpu-pane-single">
+                    <section class="card tool-card arpu-query-card">
                         <div class="tool-card-head">
-                            <div class="tool-card-title"><span class="tool-card-icon tool-card-icon-soft">▦</span><div><h2>月度明细</h2><p>按接口返回顺序取最新可用的数字月份计算平均值。</p></div></div>
+                            <div class="tool-card-title"><span class="tool-card-icon">↗</span><div><h2>单号 ARPU 查询</h2><p>直连官方接口 <code>customerValidateAndConsumption.action</code>，自动核算近 3 / 6 月均值与档位参考。</p></div></div>
+                            <span class="tool-step">01</span>
                         </div>
-                        <div class="table-scroll arpu-table-scroll"><table class="arpu-table"><thead><tr><th>月份</th><th>ARPU</th><th>状态</th></tr></thead><tbody id="arpuMonthly"></tbody></table></div>
+                        <div class="arpu-query-row">
+                            <div class="tool-field arpu-phone-field">
+                                <label for="arpuPhone">手机号</label>
+                                <input class="tool-input" id="arpuPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" placeholder="请输入 11 位北京移动手机号">
+                            </div>
+                            <button class="btn tool-primary arpu-query-button" id="arpuQueryButton" type="button" onclick="checkArpu()">查询数据</button>
+                        </div>
+                        <div class="tool-help">由服务端直连官方接口，不经过第三方转发；手机号仅用于本次查询。</div>
+                        <div class="arpu-request-url" id="arpuRequestUrl" hidden></div>
+                        <div class="msg" id="arpuMsg"></div>
                     </section>
+                    <div id="arpuResult" hidden>
+                        <div class="arpu-stats" id="arpuStats"></div>
+                        <section class="card tool-card arpu-tier-card" id="arpuTierCard" hidden>
+                            <div class="tool-card-head">
+                                <div class="tool-card-title"><span class="tool-card-icon tool-card-icon-success">★</span><div><h2>档位参考</h2><p>根据近 6 月 / 近 3 月 ARPU 推算的好礼多多（新）与权益回馈参考档位。</p></div></div>
+                            </div>
+                            <div class="arpu-tier-grid" id="arpuTiers"></div>
+                        </section>
+                        <section class="card tool-card">
+                            <div class="tool-card-head">
+                                <div class="tool-card-title"><span class="tool-card-icon tool-card-icon-soft">▦</span><div><h2>月度明细</h2><p>按接口返回顺序取最新可用的数字月份计算平均值。</p></div></div>
+                            </div>
+                            <div class="table-scroll arpu-table-scroll"><table class="arpu-table"><thead><tr><th>月份</th><th>ARPU</th><th>状态</th></tr></thead><tbody id="arpuMonthly"></tbody></table></div>
+                        </section>
+                        <section class="card tool-card">
+                            <details class="arpu-fold">
+                                <summary>
+                                    <div class="tool-card-title"><span class="tool-card-icon tool-card-icon-soft">{ }</span><div><h2>原始 JSON</h2><p>点击展开完整官方返回内容，便于核对。</p></div></div>
+                                    <button class="btn btn-ghost" type="button" onclick="event.stopPropagation();copyArpuJson()">复制 JSON</button>
+                                </summary>
+                                <pre class="arpu-json" id="arpuRawJson"></pre>
+                            </details>
+                        </section>
+                    </div>
+                </div>
+
+                <!-- 5.2 批量 ARPU -->
+                <div class="arpu-pane" id="arpu-pane-batch">
+                    <section class="card tool-card arpu-query-card">
+                        <div class="tool-card-head">
+                            <div class="tool-card-title"><span class="tool-card-icon">▤</span><div><h2>批量 ARPU 查询</h2><p>每行一个手机号，最多 30 个；自动去重与过滤无效号码，2 路并发查询。</p></div></div>
+                            <span class="tool-step">02</span>
+                        </div>
+                        <div class="tool-field">
+                            <label for="arpuBatchInput">手机号列表</label>
+                            <textarea class="tool-input arpu-batch-textarea" id="arpuBatchInput" rows="5" placeholder="粘贴手机号，一行一个（也支持空格或逗号分隔），最多 30 个"></textarea>
+                        </div>
+                        <div class="arpu-batch-actions">
+                            <button class="btn tool-primary" id="arpuBatchButton" type="button" onclick="runArpuBatch()">开始批量查询</button>
+                            <button class="btn btn-ghost" id="arpuBatchExport" type="button" onclick="exportArpuBatchCsv()" disabled>导出 CSV</button>
+                            <span class="meta" id="arpuBatchProgress"></span>
+                        </div>
+                        <div class="msg" id="arpuBatchMsg"></div>
+                    </section>
+                    <section class="card tool-card" id="arpuBatchResult" hidden>
+                        <div class="tool-card-head">
+                            <div class="tool-card-title"><span class="tool-card-icon tool-card-icon-soft">▦</span><div><h2>批量查询结果</h2><p>点击任意行可展开/收起该号码的近 6 个月明细。</p></div></div>
+                        </div>
+                        <div class="table-scroll arpu-table-scroll">
+                            <table class="arpu-table">
+                                <thead><tr><th>手机号</th><th>近 3 月均值</th><th>近 6 月均值</th><th>状态</th></tr></thead>
+                                <tbody id="arpuBatchBody"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- 5.3 活动资格查询 -->
+                <div class="arpu-pane" id="arpu-pane-eligibility">
+                    <section class="card tool-card arpu-query-card">
+                        <div class="tool-card-head">
+                            <div class="tool-card-title"><span class="tool-card-icon">✓</span><div><h2>活动办理资格查询</h2><p>直连官方两步校验接口，仅查询资格；正式办理须机主本人前往官方页面验证。</p></div></div>
+                            <span class="tool-step">03</span>
+                        </div>
+                        <div class="arpu-query-row">
+                            <div class="tool-field arpu-phone-field">
+                                <label for="eligPhone">手机号</label>
+                                <input class="tool-input" id="eligPhone" type="tel" inputmode="numeric" maxlength="11" autocomplete="off" value="15340148704" placeholder="请输入 11 位北京移动手机号">
+                            </div>
+                            <div class="tool-field arpu-biz-field">
+                                <label for="eligBiz">活动类型</label>
+                                <select class="tool-input" id="eligBiz">
+                                    <option value="double_flow" selected>+1 元流量加倍活动</option>
+                                    <option value="anxin">10 元流量安心包</option>
+                                </select>
+                            </div>
+                            <button class="btn tool-primary arpu-query-button" id="eligQueryButton" type="button" onclick="checkEligibility()">查询资格</button>
+                        </div>
+                        <div class="msg" id="eligMsg"></div>
+                    </section>
+                    <div id="eligResult" hidden></div>
                     <section class="card tool-card">
                         <div class="tool-card-head">
-                            <div class="tool-card-title"><span class="tool-card-icon tool-card-icon-soft">{ }</span><div><h2>原始 JSON</h2><p>完整保留外部接口返回内容，便于核对。</p></div></div>
-                            <button class="btn btn-ghost" type="button" onclick="copyArpuJson()">复制 JSON</button>
+                            <div class="tool-card-title"><span class="tool-card-icon tool-card-icon-soft">🔔</span><div><h2>半月轮询汇总（每月 1 日、15 日 09:00）</h2><p id="arpuPollMeta">仅在月初和月中发送一封汇总邮件（成功失败均包含），其余时间不发。</p></div></div>
+                            <div class="admin-action-group">
+                                <button class="btn btn-ghost" id="arpuPollRunBtn" type="button" onclick="runArpuPollsNow()">立即检测</button>
+                                <button class="btn btn-ghost" type="button" onclick="loadArpuPolls()">刷新</button>
+                            </div>
                         </div>
-                        <pre class="arpu-json" id="arpuRawJson"></pre>
+                        <div class="arpu-query-row" style="margin-bottom:14px;">
+                            <div class="tool-field" style="flex:1;min-width:200px;">
+                                <label for="pollEmail">通知邮箱（留空使用服务端默认邮箱）</label>
+                                <input class="tool-input" id="pollEmail" type="email" autocomplete="off" placeholder="可选：例如 name@qq.com">
+                            </div>
+                            <button class="btn" type="button" onclick="addCurrentToPoll()">将上方手机号加入轮询</button>
+                        </div>
+                        <div class="table-scroll arpu-table-scroll">
+                            <table class="arpu-table">
+                                <thead><tr><th>手机号</th><th>活动</th><th>状态</th><th>上次检测</th><th>结果</th><th>操作</th></tr></thead>
+                                <tbody id="arpuPollBody"><tr><td colspan="6">切换到此页后加载</td></tr></tbody>
+                            </table>
+                        </div>
+                        <div class="msg" id="arpuPollMsg"></div>
+                    </section>
+                </div>
+
+                <!-- 5.4 业务大全 -->
+                <div class="arpu-pane" id="arpu-pane-activities">
+                    <section class="card tool-card">
+                        <div class="tool-card-head">
+                            <div class="tool-card-title"><span class="tool-card-icon">✦</span><div><h2>北京移动业务大全 · 活动入口</h2><p id="arpuActMeta">数据来自本地配置，支持按关键词快速筛选、跳转官方办理或一键复制短信指令。</p></div></div>
+                            <span class="tool-step">04</span>
+                        </div>
+                        <div class="arpu-act-toolbar">
+                            <input class="tool-input arpu-act-search" id="arpuActSearch" type="search" placeholder="搜索活动名称、流量、全球通、短信码…" oninput="filterArpuActivities()">
+                            <span class="meta" id="arpuActCount"></span>
+                        </div>
+                        <div class="arpu-act-grid" id="arpuActGrid"></div>
                     </section>
                 </div>
             </div>

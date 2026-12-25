@@ -1,8 +1,8 @@
 .idea/*
-*/target/
+**/target/
 *.iml
 *.class
-/build/
+**/build/
 /logs/
 sp/target
 scripts/web-path.txt
@@ -13,6 +13,5 @@ legacy/lobby/data/
 .codex/
 **/.cursor/
 **/.codex/
-*/build
 */bin
 .vscode/settings.json

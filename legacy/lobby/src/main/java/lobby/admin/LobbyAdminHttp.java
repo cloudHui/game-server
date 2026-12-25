@@ -342,8 +342,8 @@ public class LobbyAdminHttp {
         }
         Map<String, String> body = parseJsonObject(readBody(ex));
         int gameType = parseInt(body.get("gameType"), 1);
-        if (gameType != 1 && gameType != 2) {
-            writeJson(ex, 400, jsonError(400, "gameType 须为 1麻将 或 2斗地主"));
+        if (gameType < 1 || gameType > 5) {
+            writeJson(ex, 400, jsonError(400, "gameType 须为 1~5（麻将/斗地主/跑得快/拖拉机/牛牛）"));
             return;
         }
         lobby.manager.table.TableManager tm = lobby.manager.table.TableManager.getInstance();
@@ -363,12 +363,16 @@ public class LobbyAdminHttp {
     }
 
     private static String buildRulesJson(Map<String, String> body, int gameType, int modelId) {
+        // 根据不同玩法推导默认座位数、起手手牌张数与底牌张数，防止跨玩法创房参数错位
+        int defaultSeats = (gameType == 2 || gameType == 3) ? 3 : 4;
+        int defaultCardNum = gameType == 2 ? 17 : (gameType == 3 ? 16 : (gameType == 4 ? 25 : (gameType == 5 ? 5 : 13)));
+        int defaultExCardNum = gameType == 2 ? 3 : (gameType == 4 ? 8 : 0);
         StringBuilder sb = new StringBuilder();
         sb.append("{\"id\":").append(modelId);
         sb.append(",\"type\":").append(gameType);
-        sb.append(",\"seatNum\":").append(parseInt(body.get("seatNum"), gameType == 2 ? 3 : 3));
-        sb.append(",\"cardNum\":").append(parseInt(body.get("cardNum"), gameType == 2 ? 17 : 13));
-        sb.append(",\"exCardNum\":").append(parseInt(body.get("exCardNum"), gameType == 2 ? 3 : 0));
+        sb.append(",\"seatNum\":").append(parseInt(body.get("seatNum"), defaultSeats));
+        sb.append(",\"cardNum\":").append(parseInt(body.get("cardNum"), defaultCardNum));
+        sb.append(",\"exCardNum\":").append(parseInt(body.get("exCardNum"), defaultExCardNum));
         sb.append(",\"baseScore\":").append(parseInt(body.get("baseScore"), 1));
         sb.append(",\"maxFan\":").append(parseInt(body.get("maxFan"), 16));
         sb.append(",\"allowChi\":").append(parseInt(body.get("allowChi"), 1));

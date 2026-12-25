@@ -318,10 +318,10 @@ public class TableManager {
         for (Table table : tableMap.values()) {
             ModelProto.RoomTableInfo.Builder builder = ModelProto.RoomTableInfo.newBuilder()
                     .setTableId(table.getTableId())
-                    .setRoomId(table.getModel().getId())
+                    .setRoomId(table.getTableModel().getId())
                     .setOwnerId(table.getOwnerId())
                     .setCreatorId(table.getOwnerId())
-                    .setGameType(table.getModel().getType());
+                    .setGameType(table.getTableModel().getType());
 
             for (TableUser user : table.getSeatUsers().values()) {
                 if (user != null) {

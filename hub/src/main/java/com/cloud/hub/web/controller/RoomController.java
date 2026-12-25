@@ -6,6 +6,8 @@ import com.cloud.hub.common.core.domain.AjaxResult;
 import com.cloud.hub.common.enums.BusinessType;
 import com.cloud.hub.framework.security.LoginUser;
 import com.cloud.hub.framework.security.SecurityUtils;
+import com.cloud.hub.game.inspector.TableInspectorService;
+import com.cloud.hub.web.service.RoomManagementService;
 import com.cloud.hub.web.service.UserService;
 import com.google.protobuf.Message;
 import org.slf4j.Logger;
@@ -42,13 +44,14 @@ public class RoomController {
     private static final Logger logger = LoggerFactory.getLogger(RoomController.class);
 
     private final UserService userService;
-    private final LobbyAdminClient lobbyAdminClient;
-    private final com.cloud.hub.game.inspector.TableInspectorService tableInspectorService;
+    private final RoomManagementService roomManagementService;
+    private final TableInspectorService tableInspectorService;
 
-    public RoomController(UserService userService, LobbyAdminClient lobbyAdminClient,
-                          com.cloud.hub.game.inspector.TableInspectorService tableInspectorService) {
+    public RoomController(UserService userService,
+                          RoomManagementService roomManagementService,
+                          TableInspectorService tableInspectorService) {
         this.userService = userService;
-        this.lobbyAdminClient = lobbyAdminClient;
+        this.roomManagementService = roomManagementService;
         this.tableInspectorService = tableInspectorService;
     }
 
@@ -193,12 +196,14 @@ public class RoomController {
         }
         c.gameType = gt.intValue();
         Map<String, Object> payload = buildCustomPayload(request, c.gameType);
-        Map<String, Object> prepared = lobbyAdminClient.createCustomRoom(user.getUsername(), payload);
-        if (prepared == null || !Integer.valueOf(0).equals(asInt(prepared.get("code")))) {
-            c.error = prepared != null ? toAjax(prepared) : AjaxResult.error(502, "lobby 不可用");
-            return c;
+        try {
+            Map<String, Object> prepared = roomManagementService.createCustomRoom(user.getUsername(), payload);
+            c.roomId = asInt(prepared.get("roomId"));
+        } catch (IllegalArgumentException e) {
+            c.error = AjaxResult.error(400, e.getMessage());
+        } catch (Exception e) {
+            c.error = AjaxResult.error(500, e.getMessage());
         }
-        c.roomId = asInt(prepared.get("roomId"));
         return c;
     }
 
@@ -256,12 +261,6 @@ public class RoomController {
 
     private static String str(Object o) {
         return o == null ? "" : String.valueOf(o);
-    }
-
-    private AjaxResult toAjax(Map<String, Object> map) {
-        AjaxResult result = new AjaxResult();
-        result.putAll(map);
-        return result;
     }
 
     private static List<Map<String, Object>> buildRoomListData(LobbyProto.AckRoomList ackRoomList, int currentUserId) {
