@@ -45,7 +45,7 @@ description: >-
 今天（10/14）：
 
 **MCP 工具链与技能**
-- 规范化 MCP 技能体系，补充 player_db_query 索引门禁与 Redis 缓存排查支持
+- 规范化 MCP 技能体系，补充只读查库索引门禁与 Redis 缓存排查支持
 - servertool 模块完成 Maven 化架构整合，剥离遗留 Swing 桌面代码
 
 **网关与通信**

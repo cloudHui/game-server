@@ -16,15 +16,15 @@ alwaysApply: true
 
 ```text
 game-server/
-├── hub/              一体化核心服务 (Spring Boot 2.5.1 + WebSocket + Netty + SQLite)
+├── hub/              一体化核心服务 (Spring Boot 2.5.1 + WebSocket + 统一 HubSqlitePool)
 ├── proto/            Protobuf 消息定义与注解式路由映射中心
 ├── utils/            网络层底层封装 (Netty/KCP)、通用工具类、序列化支持
-├── tool/             公共配置加载、房间模板与跨模块共享规则
+├── tool/             双端共享核心（房间模板、剑气除魔规则、五子棋/象棋棋盘与 AI、整数分配器）
 ├── servertool/       统一本地工具与统一 MCP 服务 (端口 18765)
 ├── scripts/          主线运维启停与部署脚本 (hub.sh, mcp.bat, mcp.sh, nginx/, learning/)
 ├── server-deploy/    整机一键部署与远程服务 (Xray/Nginx/Fail2ban/RustDesk)
 ├── legacy/           归档区：旧分布式 5 服务、cluster-common、manager、tool-extras 及 legacy/scripts/
-└── data/             运行时本地数据目录 (lobby.db, learning/)
+└── data/             运行时本地数据目录 (lobby.db, learning/, photos/, replay/)
 ```
 
 ## 3. 统一 MCP 服务 (18765)
@@ -38,4 +38,4 @@ game-server/
 - **Hub 运维**：根目录下执行 `./scripts/hub.sh deploy/start/stop/status`。
 - **旧分布式运维**：根目录下执行 `./legacy/scripts/ops.sh build all && ./legacy/scripts/ops.sh start all`（Windows 执行 `legacy\scripts\deploy.bat`）。
 - **MCP 运维**：根目录下执行 `scripts/mcp.bat start/stop/status`。
-- **Maven 构建**：主线使用 `mvn clean package -DskipTests`；含归档模块使用 `mvn -Plegacy clean package -DskipTests`。
+- **Maven 构建与验证**：主线使用 `mvn clean test` / `mvn clean package -DskipTests`；含归档模块使用 `mvn -Plegacy test` / `mvn -Plegacy package -DskipTests`。

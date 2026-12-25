@@ -20,13 +20,19 @@ description: >-
 # 仅编译，跳过测试
 mvn clean compile -DskipTests
 
-# 全量打包 (产物位于 build/hub/hub.jar)
+# 运行主线全量单测 (utils/proto/tool/hub/servertool)
+mvn clean test
+
+# 主线打包 (产物位于 build/hub/hub.jar)
 mvn clean package -DskipTests
+
+# 含 legacy 旧分布式集群全量验证与打包
+mvn -Plegacy test
+mvn -Plegacy package -DskipTests
 ```
 
 ### 2. 本地/测试服启停 (Windows)
-- **一键打包并启动**：直接运行根目录下的 `deploy.bat`
-- **手动启动已打好的 jar**：
+- **启动 Hub 主服务**（先执行 `mvn clean package -DskipTests`）：
   ```cmd
   java -Dfile.encoding=UTF-8 -jar build\hub\hub.jar
   ```
@@ -34,6 +40,7 @@ mvn clean package -DskipTests
   ```cmd
   java -Dserver.port=18081 -jar build\hub\hub.jar
   ```
+- **启动旧分布式 5 服务（归档模式）**：运行 `legacy\scripts\deploy.bat`
 
 ### 3. Linux 服务器启停 (`scripts/hub.sh`)
 ```bash
@@ -64,6 +71,6 @@ mvn clean package -DskipTests
 1. **进程检查**：确认 Java 进程是否监听默认的 `8081` 端口；
 2. **Web 访问验证**：
    - 访问地址：`http://127.0.0.1:8081/<scripts/web-path.txt 里的访问唯一码>/`；
-   - 默认管理员账号：`admin` / `admin123`；
+   - 默认管理员账号：`admin` / `admin12345`；
 3. **日志排查**：
-   - 检查控制台或 `hub/logs/` 中的日志，确认 Netty Gateway 与 WebSocket 端口成功绑定，无 `Address already in use` 异常。
+   - 检查控制台或根目录 `logs/` 中的日志，确认服务端口与本地网关处理器注册完成，无 `Address already in use` 异常。

@@ -35,7 +35,7 @@ alwaysApply: true
 > **开发与排查过程中，凡涉及库表数据、Excel 配表、文件沙箱分析、Git 变更审查时，必须优先使用统一 MCP 工具（`game-server-tool`），严禁舍近求远或手写危险脚本。**
 
 1. **查库与数据分析**：
-   - 优先使用 `player_db_query`（按 roleId 安全检索）、`local_sql_query`、`local_get_database_info` 查验表结构与数据状态；
+   - 优先使用 `local_sql_query`、`local_get_database_info`、`local_check_permissions` 查验库表结构与只读数据状态；
    - 严禁自行拼接原生危险 SQL 脚本。
 2. **Excel 与数值配表**：
    - 优先使用 `excel_read_sheet`、`excel_describe_sheets`、`excel_format_range` 读取和校验配表数据；

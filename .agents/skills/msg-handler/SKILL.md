@@ -9,14 +9,14 @@ description: >-
 
 ## 何时使用
 - 客户端有新需求，需要服务端暴露长连接消息接口；
-- 新增棋牌操作（如理牌、摸牌、听牌、聊天、托管）；
-- 扩展大厅功能（如查看个人中心、修改头像、好友互动）。
+- 新增棋牌操作（如理牌、摸牌、听牌、抢庄、托管）；
+- 扩展大厅与对局交互协议。
 
 ## 标准流水线（四步闭环）
 
 ### 第一步：检查并更新 Proto 协议
 - 确认 `proto/src/main/java/` 下是否有对应的消息结构体；
-- 若无，使用技能 `proto-gen` 编写 `ReqXxx` 与 `AckXxx`，并执行批处理重新生成 Java 类。
+- 若无，使用技能 `proto-gen` 编写 `ReqXxx` 与 `AckXxx`，并执行 `genProto.bat` / `./genProto.sh` 重新生成 Java 类。
 
 ### 第二步：注册消息常量与 `@ClassField` 注解
 在 `proto/src/main/java/msg/registor/message/` 对应的常量类（`GMsg` / `LMsg` / `SMsg`）中添加消息编号：
@@ -27,46 +27,47 @@ public static final int REQ_PLAY_CARD = CMsg.GAME_TYPE | 25;
 @ClassField(value = GameProto.AckPlayCard.class, des = "出牌响应")
 public static final int ACK_PLAY_CARD = CMsg.GAME_TYPE | 26;
 ```
-> **注意**：`HandleTypeRegister` 启动时会自动通过反射扫描并绑定 MsgId 与 Proto Class，无需任何手动路由表配置。
+> **注意**：`utils.registry.HandlerRegistry` 启动时会自动扫描并绑定 MsgId 与 Proto Class，无需手动维护路由表。
 
 ### 第三步：编写 Handler 处理类
-- 命名：`XxxHandler.java`
-- 接口：实现 `tools.manager.ConnectHandle`
-- 注解：标注 `@ProcessClass(GameProto.ReqPlayCard.class)`
+- 包路径：`com.cloud.hub.game.handle.role`
+- 命名：`ReqXxxHandle.java`
+- 接口：实现 `net.handler.Handler`
+- 注解：标注 `@ProcessType(GMsg.REQ_PLAY_CARD)`（`utils.registry.annotation.ProcessType`）
 - 结构：
   ```java
-  package com.cloud.hub.game.client.handle;
+  package com.cloud.hub.game.handle.role;
 
-  import com.google.protobuf.Message;
-  import msg.annotation.ProcessClass;
-  import net.client.Sender;
   import org.slf4j.Logger;
   import org.slf4j.LoggerFactory;
-  import proto.GameProto;
-  import tools.manager.ConnectHandle;
 
-  @ProcessClass(GameProto.ReqPlayCard.class)
-  public class PlayCardHandler implements ConnectHandle {
-      private static final Logger logger = LoggerFactory.getLogger(PlayCardHandler.class);
+  import com.cloud.hub.game.handle.TableHandlerHelper;
+  import com.google.protobuf.Message;
+
+  import msg.registor.message.GMsg;
+  import net.client.Sender;
+  import net.handler.Handler;
+  import proto.GameProto;
+  import utils.registry.annotation.ProcessType;
+
+  @ProcessType(GMsg.REQ_PLAY_CARD)
+  public class ReqPlayCardHandle implements Handler {
+      private static final Logger logger = LoggerFactory.getLogger(ReqPlayCardHandle.class);
 
       @Override
-      public void handle(Message message, Sender handler, int sequence, int transId) {
+      public boolean handler(Sender sender, int clientId, Message message, long mapId, int sequence) {
           GameProto.ReqPlayCard req = (GameProto.ReqPlayCard) message;
-          int userId = transId;
+          logger.info("收到玩家出牌请求, userId: {}, tableId: {}", clientId, mapId);
 
-          logger.info("收到玩家出牌请求, userId: {}, card: {}", userId, req.getCard());
-          
-          // 委托业务管理器执行核心流转
-          TableManager.getInstance().handlePlayCard(userId, req, handler, sequence);
+          // 统一切入目标牌桌单线程串行队列，自动处理桌不存在兜底与异常隔离
+          return TableHandlerHelper.dispatchOrReplyNull(sender, mapId, "玩家出牌", table -> {
+              table.handlePlayCard(clientId, req, sender, sequence);
+          });
       }
   }
   ```
 
-### 第四步：在 Manager 中编写具体业务与回包
-- 在对应 Manager 中处理数据状态变更，并直接向 `handler`（`Sender`）回包：
-  ```java
-  GameProto.AckPlayCard.Builder ack = GameProto.AckPlayCard.newBuilder();
-  ack.setSuccess(true);
-  handler.sendMsg(ack.build(), sequence, userId);
-  ```
-- 若需向全桌广播，通过 `TableInfo.broadcast(ack.build())` 统一推送。
+### 第四步：在 Table / Manager 中编写具体业务与回包
+- 单播回包：调用 `sender.sendMessage(clientId, GMsg.ACK_PLAY_CARD, mapId, ack.build(), sequence)`（注意保留原 `sequence` 供前端匹配）；
+- 全桌广播：通过 `table.sendTableMessage(not.build(), GMsg.NOT_XXX)` 统一推送；
+- 若需前端 WebSocket 接收该新推送，同步在 `GameWsPushFormatter` 增加 `@PushMapping` 格式化方法。

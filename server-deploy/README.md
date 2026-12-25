@@ -52,7 +52,7 @@ cd /opt/Server && ./scripts/hub.sh deploy
 - `/opt/Server/data/learning/`：学习数据  
 - `/etc/server-deploy/server.env`：部署配置  
 
-默认管理员：`admin / admin123`（hub 首次启动创建）。
+默认管理员：`admin / admin12345`（hub 首次启动创建）。
 
 ## 卸载
 

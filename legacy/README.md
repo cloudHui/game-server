@@ -7,7 +7,7 @@
 | 路径 | 说明 | 构建方式 |
 |------|------|----------|
 | `cluster-common/` | 旧版分布式专用集群注册/心跳/转发管理层（原 `tool/tools/*`） | `mvn -Plegacy clean package -DskipTests` |
-| `center/` `gate/` `lobby/` `game/` `web/` | 旧版分布式多进程 5 服务 | `mvn -Plegacy clean package -DskipTests` |
+| `center/` `gate/` `lobby/` `game/` `web/` | 旧版分布式多进程 5 服务（核心玩法、剑气除魔 v2、小游戏 AI、ARPU 轮询与前端页面已与 `hub` 同步对齐；跨进程牌桌透视/麻将换牌仅单机 `hub` 支持） | `mvn -Plegacy clean package -DskipTests` |
 | `scripts/` | 旧版分布式专用启停/打包脚本（`ops.sh` / `ops.bat` / `deploy.bat`） | 见下方用法 |
 | `manager/` | 旧版分布式桌面管理端（需 JDK 17+） | `mvn -Pmanager-jdk17 package -DskipTests` |
 | `tool-extras/` | 从 `tool` 拆出的独立备用工具（`music`、`nginx`、`MobaXtermKeygen`、`DnsheDdnsService`、`db`、`event`、`monitor`、`ding`、`gen` 等） | `mvn -Plegacy -pl legacy/tool-extras -am package -DskipTests` |
