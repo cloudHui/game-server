@@ -7,6 +7,7 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 
 import com.cloud.hub.web.handler.GameWebSocketHandler;
 import com.cloud.hub.web.handler.MiniGameWebSocketHandler;
+import com.cloud.hub.web.party.PartyWsHandler;
 
 /**
  * Hub 一体化服务 WebSocket 路由配置中心。
@@ -21,17 +22,21 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     private final GameWebSocketHandler gameWebSocketHandler;
     private final MiniGameWebSocketHandler miniGameWebSocketHandler;
+    private final PartyWsHandler partyWsHandler;
 
     /**
-     * 注入游戏与小游戏 WebSocket 处理器。
+     * 注入游戏、休闲对战与家庭派对 WebSocket 处理器。
      *
      * @param gameWebSocketHandler     棋牌游戏处理器
      * @param miniGameWebSocketHandler 休闲小游戏处理器
+     * @param partyWsHandler           家庭多人派对处理器
      */
     public WebSocketConfig(GameWebSocketHandler gameWebSocketHandler,
-                           MiniGameWebSocketHandler miniGameWebSocketHandler) {
+                           MiniGameWebSocketHandler miniGameWebSocketHandler,
+                           PartyWsHandler partyWsHandler) {
         this.gameWebSocketHandler = gameWebSocketHandler;
         this.miniGameWebSocketHandler = miniGameWebSocketHandler;
+        this.partyWsHandler = partyWsHandler;
     }
 
     @Override
@@ -40,6 +45,8 @@ public class WebSocketConfig implements WebSocketConfigurer {
         registry.addHandler(gameWebSocketHandler, "/ws/game", "/pages/ws/game")
                 .setAllowedOrigins("*");
         registry.addHandler(miniGameWebSocketHandler, "/ws/mini", "/pages/ws/mini")
+                .setAllowedOrigins("*");
+        registry.addHandler(partyWsHandler, "/ws/party", "/pages/ws/party")
                 .setAllowedOrigins("*");
     }
 }

@@ -6,10 +6,10 @@
 
     function setup(grid, index) {
         var pageSize = parseInt(grid.getAttribute('data-page-size'), 10) || DEFAULT_PAGE_SIZE;
-        var items = Array.prototype.filter.call(grid.children, function (item) {
+        var allItems = Array.prototype.filter.call(grid.children, function (item) {
             return item.matches('article, .game-card, .card');
         });
-        if (items.length <= pageSize) return;
+        if (allItems.length <= pageSize && !grid.hasAttribute('data-filterable')) return;
 
         var key = 'card-page:' + location.pathname + ':' + index;
         var current = parseInt(sessionStorage.getItem(key), 10) || 1;
@@ -29,16 +29,25 @@
         pager.appendChild(next);
         grid.parentNode.insertBefore(pager, grid.nextSibling);
 
-        function render() {
-            var pages = Math.ceil(items.length / pageSize);
+        function render(resetPage) {
+            if (resetPage) current = 1;
+            var items = allItems.filter(function (item) {
+                return !item.hasAttribute('data-filter-hidden');
+            });
+            var pages = Math.max(1, Math.ceil(items.length / pageSize));
             current = Math.min(Math.max(current, 1), pages);
+            allItems.forEach(function (item) {
+                if (item.hasAttribute('data-filter-hidden')) {
+                    item.hidden = true;
+                }
+            });
             items.forEach(function (item, itemIndex) {
                 item.hidden = itemIndex < (current - 1) * pageSize || itemIndex >= current * pageSize;
             });
             previous.disabled = current === 1;
             next.disabled = current === pages;
             status.textContent = current + ' / ' + pages;
-            pager.hidden = pages === 1;
+            pager.hidden = pages <= 1;
             sessionStorage.setItem(key, String(current));
         }
 
@@ -49,6 +58,9 @@
         next.onclick = function () {
             current++;
             render();
+        };
+        grid._refreshPager = function (resetPage) {
+            render(resetPage);
         };
         render();
     }

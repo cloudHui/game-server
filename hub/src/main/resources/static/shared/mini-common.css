@@ -1,0 +1,133 @@
+/* 休闲小游戏通用基础样式：统一重置、顶栏、按钮、标签页、状态栏、弹窗（支持 mc-* 与简短语义类名） */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    color: #1e293b;
+    user-select: none;
+    -webkit-user-select: none;
+}
+input, textarea { user-select: text; -webkit-user-select: text; }
+.mc-bar, .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    background: var(--mc-head-bg, #1e293b);
+    color: #fff;
+}
+.mc-bar h1, .topbar h1 { font-size: 18px; font-weight: 700; }
+.mc-bar-right, .top-right, .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mc-btn, .mc-select, .topbar .btn, .topbar select {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    background: rgba(255, 255, 255, .12);
+    color: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+}
+.mc-select option, .topbar select option { color: #1e293b; }
+.mc-wrap, .wrap {
+    max-width: var(--mc-max, 680px);
+    margin: 14px auto 34px;
+    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+.mc-card {
+    width: 100%;
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, .08);
+}
+.mc-hud {
+    width: 100%;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .86);
+    font-size: 13.5px;
+}
+.mc-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; }
+.mc-primary {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 9px;
+    background: var(--mc-accent, #2563eb);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mc-soft {
+    padding: 7px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.mc-tabs, .tabs {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+    background: #fff;
+    padding: 5px;
+    border-radius: 12px;
+}
+.mc-tab, .tab {
+    flex: 1;
+    padding: 9px 6px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #64748b;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mc-tab.active, .tab.active { background: var(--mc-accent, #2563eb); color: #fff; }
+.mc-tip, .tip { font-size: 12.5px; color: #64748b; text-align: center; line-height: 1.5; }
+.mc-modal, .modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .56);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 40;
+}
+.mc-modal[hidden], .modal[hidden], .overlay[hidden] { display: none; }
+.mc-modal-box, .modal-card {
+    max-width: 390px;
+    width: 100%;
+    background: #fff;
+    color: #1e293b;
+    border-radius: 16px;
+    padding: 22px;
+    text-align: center;
+}
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, .68);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+}

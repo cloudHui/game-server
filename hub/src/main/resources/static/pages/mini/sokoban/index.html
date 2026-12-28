@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>经典推箱子 · Sokoban</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>📦 经典推箱子</h1>
+    <div class="top-right">
+        <select id="levelSelect" aria-label="选择关卡"></select>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <div class="hud">
+        <span>第 <strong id="lvNum">1</strong> 关</span>
+        <span>步数：<strong id="steps">0</strong></span>
+        <span>推箱：<strong id="pushes">0</strong></span>
+        <span>已通关：<strong id="clearedCount">0</strong></span>
+    </div>
+
+    <div class="stage">
+        <canvas id="canvas" width="480" height="420"></canvas>
+    </div>
+
+    <div class="tools">
+        <button type="button" class="tool-btn" id="btnPrev">◀ 上一关</button>
+        <button type="button" class="tool-btn" id="btnUndo">↩️ 撤回 (Z)</button>
+        <button type="button" class="tool-btn" id="btnRestart">🔄 重开 (R)</button>
+        <button type="button" class="tool-btn" id="btnNext">下一关 ▶</button>
+    </div>
+
+    <div class="dpad">
+        <div></div>
+        <button type="button" class="pad-btn" data-dir="0,-1">▲</button>
+        <div></div>
+        <button type="button" class="pad-btn" data-dir="-1,0">◀</button>
+        <button type="button" class="pad-btn" data-dir="0,1">▼</button>
+        <button type="button" class="pad-btn" data-dir="1,0">▶</button>
+    </div>
+    <p class="tip">将全部木箱推到金色星标位 · 支持方向键 / WASD / 棋盘滑动 / 虚拟按键</p>
+</main>
+
+<script src="sokoban-levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

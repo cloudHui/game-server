@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>0h h1 &amp; 0h n0 · 极简逻辑</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🔴🔵 极简逻辑双作</h1>
+    <div class="top-right">
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <div class="tabs">
+        <button type="button" class="tab active" id="tabH1">0h h1（红蓝平衡）</button>
+        <button type="button" class="tab" id="tabN0">0h n0（视野数字）</button>
+    </div>
+
+    <div class="controls">
+        <select id="sizeSelect" aria-label="棋盘尺寸"></select>
+        <button type="button" class="btn-ctl" id="btnHint">💡 提示</button>
+        <button type="button" class="btn-ctl" id="btnUndo">↩️ 撤回</button>
+        <button type="button" class="btn-ctl primary" id="btnNew">新题</button>
+    </div>
+
+    <p class="rule-box" id="ruleBox"></p>
+
+    <div class="board" id="board"></div>
+
+    <p class="status" id="status">点击空格循环切换颜色</p>
+</main>
+
+<script src="hh1.js"></script>
+<script src="hn0.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

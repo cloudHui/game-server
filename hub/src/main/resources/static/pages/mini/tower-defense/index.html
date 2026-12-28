@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>经典塔防 · Tower Defense</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🏰 经典塔防</h1>
+    <div class="mc-bar-right">
+        <select class="mc-select" id="mapSelect" aria-label="选择地图">
+            <option value="0">翠绿山谷</option>
+            <option value="1">回旋要塞</option>
+        </select>
+        <button type="button" class="mc-btn" id="btnRestart">重开</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span>💰 金币：<strong id="gold">120</strong></span>
+        <span>🌊 波次：<strong id="wave">0</strong></span>
+        <span>❤️ 基地：<strong id="hp">20</strong></span>
+        <button type="button" class="mc-primary" id="btnWave">▶ 开始下一波</button>
+    </div>
+
+    <div class="shop mc-row" id="shop">
+        <button type="button" class="tower-btn active" data-kind="gun">🔫 机枪塔 (50)</button>
+        <button type="button" class="tower-btn" data-kind="ice">❄️ 冰冻塔 (70)</button>
+        <button type="button" class="tower-btn" data-kind="cannon">💣 加农炮 (100)</button>
+        <button type="button" class="tower-btn" data-kind="laser">⚡ 激光塔 (130)</button>
+    </div>
+
+    <div class="td-box">
+        <canvas id="canvas" width="600" height="400"></canvas>
+    </div>
+    <p class="mc-tip" id="tipText">点击绿色空地建塔；点击已有防御塔可升级（+伤害/射程）！</p>
+</main>
+<script src="td-config.js"></script>
+<script src="td-draw.js"></script>
+<script src="td-game.js"></script>
+</body>
+</html>

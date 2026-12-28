@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>经典吃豆人 · Pac-Man</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🟡 经典吃豆人</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnRestart">重开</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span>得分：<strong id="score">0</strong></span>
+        <span>最高：<strong id="best">0</strong></span>
+        <span>关卡：<strong id="lv">1</strong></span>
+        <span>生命：<strong id="lives">❤️❤️❤️</strong></span>
+    </div>
+    <div class="pac-box">
+        <canvas id="canvas" width="456" height="456"></canvas>
+    </div>
+    <div class="dpad">
+        <div></div>
+        <button type="button" class="pbtn" data-dir="0,-1">▲</button>
+        <div></div>
+        <button type="button" class="pbtn" data-dir="-1,0">◀</button>
+        <button type="button" class="pbtn" data-dir="0,1">▼</button>
+        <button type="button" class="pbtn" data-dir="1,0">▶</button>
+    </div>
+    <p class="mc-tip" id="statusTip">吃掉所有豆子通关 · 吃下闪烁大能量豆可短暂反吃蓝色幽灵！</p>
+</main>
+<script src="pac-map.js"></script>
+<script src="pac-draw.js"></script>
+<script src="pac-game.js"></script>
+</body>
+</html>

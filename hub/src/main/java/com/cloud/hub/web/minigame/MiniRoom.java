@@ -4,7 +4,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.cloud.hub.web.minigame.chess.ChessEngine;
+import com.cloud.hub.web.minigame.connect4.Connect4Engine;
 import com.cloud.hub.web.minigame.gomoku.GomokuEngine;
+import com.cloud.hub.web.minigame.intlchess.IntlChessEngine;
+import com.cloud.hub.web.minigame.reversi.ReversiEngine;
 
 import utils.replay.ReplayTape;
 
@@ -20,7 +23,7 @@ import utils.replay.ReplayTape;
  */
 public class MiniRoom {
     public enum GameType {
-        GOMOKU, CHESS
+        GOMOKU, CHESS, REVERSI, CONNECT4, INTL_CHESS
     }
 
     public static final String BOT_SESSION = "BOT_SESSION";
@@ -60,9 +63,19 @@ public class MiniRoom {
         this.playerBSession = bSession;
         this.playerBUserId = bUserId;
         this.playerBName = bName == null || bName.isEmpty() ? ("玩家" + bUserId) : bName;
-        // 根据游戏类型创建对应引擎，新增棋类只需在此追加一行
-        this.engine = gameType == GameType.CHESS ? new ChessEngine() : new GomokuEngine();
-        this.replayTape = new ReplayTape<>(roomId, gameType == GameType.CHESS ? 102 : 101, System.currentTimeMillis());
+        // 根据游戏类型创建对应引擎与回放编号，新增棋类只需在此追加一个分支
+        this.engine = createEngine(gameType);
+        this.replayTape = new ReplayTape<>(roomId, 101 + gameType.ordinal(), System.currentTimeMillis());
+    }
+
+    private static MiniGameEngine createEngine(GameType type) {
+        switch (type) {
+            case CHESS: return new ChessEngine();
+            case REVERSI: return new ReversiEngine();
+            case CONNECT4: return new Connect4Engine();
+            case INTL_CHESS: return new IntlChessEngine();
+            default: return new GomokuEngine();
+        }
     }
 
     public ReplayTape<Map<String, Object>> getReplayTape() {

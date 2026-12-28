@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>鱼了个鱼 · 层级三消</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🐟 鱼了个鱼</h1>
+    <div class="top-right">
+        <select id="diffSelect" aria-label="选择难度">
+            <option value="easy">简单</option>
+            <option value="middle" selected>中等</option>
+            <option value="hard">困难</option>
+            <option value="lunatic">地狱</option>
+            <option value="yang">羊了个羊</option>
+        </select>
+        <select id="themeSelect" aria-label="选择皮肤">
+            <option value="animals">萌宠动物</option>
+            <option value="fruits">水果甜品</option>
+            <option value="hanzi">识字卡片</option>
+            <option value="english">英语启蒙</option>
+        </select>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <div class="stat-bar">
+        <span>进度：<strong id="progressText">0 / 0</strong></span>
+        <span id="statusTag" class="tag">三张相同即可消除</span>
+        <button type="button" class="btn-sm" id="btnRestart">重开</button>
+    </div>
+
+    <section class="board-stage">
+        <div class="level-board" id="levelBoard"></div>
+    </section>
+
+    <section class="random-row" id="randomRow"></section>
+
+    <section class="hold-row" id="holdRow" hidden>
+        <span class="hold-label">暂存区：</span>
+        <div class="hold-cards" id="holdCards"></div>
+    </section>
+
+    <section class="slot-area" id="slotArea" aria-label="消除槽位"></section>
+
+    <section class="skills">
+        <button type="button" class="skill-btn" id="btnUndo">↩️ 撤回 <em id="cntUndo">2</em></button>
+        <button type="button" class="skill-btn" id="btnRemove">⬆️ 移出3格 <em id="cntRemove">1</em></button>
+        <button type="button" class="skill-btn" id="btnShuffle">🔀 洗牌 <em id="cntShuffle">2</em></button>
+        <button type="button" class="skill-btn" id="btnHoly">✨ 圣光 <em id="cntHoly">1</em></button>
+        <button type="button" class="skill-btn" id="btnPeek">👁️ 透视 <em id="cntPeek">1</em></button>
+    </section>
+</main>
+
+<div class="modal" id="endModal" hidden>
+    <div class="modal-card">
+        <h2 id="endTitle">通关成功！</h2>
+        <p id="endDesc">全部卡片已清空</p>
+        <button type="button" class="btn-primary" id="btnPlayAgain">再来一局</button>
+    </div>
+</div>
+
+<script src="yule-data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

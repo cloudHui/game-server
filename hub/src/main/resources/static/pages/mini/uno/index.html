@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>UNO 纸牌</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🟥🟨🟩🟦 UNO 纸牌</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnRestart">新开一局</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span id="dirText">方向：顺时针 ↻</span>
+        <span id="turnText" style="font-weight:700;color:#dc2626;">轮到你出牌</span>
+        <span>牌库：<strong id="deckCnt">0</strong></span>
+    </div>
+
+    <div class="opps" id="oppsRow"></div>
+
+    <div class="table-center">
+        <button type="button" class="draw-pile" id="btnDraw">摸牌<br><small>(点此抓牌)</small></button>
+        <div id="topCardWrap"></div>
+        <div class="color-ind">
+            <span>当前颜色</span>
+            <div class="color-dot" id="colorDot"></div>
+        </div>
+    </div>
+
+    <div class="mc-row">
+        <button type="button" class="mc-primary" id="btnUno" style="background:#dc2626;" disabled>📣 喊 UNO！</button>
+        <span id="logText" class="mc-tip" style="color:#fef3c7;">点击高亮手牌出牌，无牌可出请点左侧摸牌</span>
+    </div>
+
+    <div class="my-hand" id="myHand"></div>
+</main>
+
+<div class="mc-modal" id="colorModal" hidden>
+    <div class="mc-modal-box">
+        <h3 style="margin-bottom:12px;">请选择要指定的颜色</h3>
+        <div class="pick-colors">
+            <button type="button" class="pcol" data-c="red" style="background:#ef4444;">红色</button>
+            <button type="button" class="pcol" data-c="yellow" style="background:#eab308;">黄色</button>
+            <button type="button" class="pcol" data-c="green" style="background:#22c55e;">绿色</button>
+            <button type="button" class="pcol" data-c="blue" style="background:#3b82f6;">蓝色</button>
+        </div>
+    </div>
+</div>
+<script src="uno-rule.js"></script>
+<script src="uno-game.js"></script>
+</body>
+</html>

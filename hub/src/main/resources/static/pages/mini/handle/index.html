@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>汉兜 · 成语猜词</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <h1>汉兜</h1>
+        <span class="subtitle" id="modeBadge">每日成语</span>
+    </div>
+    <div class="top-actions">
+        <button type="button" class="btn-ghost" id="btnMode">切无限模式</button>
+        <button type="button" class="btn-ghost" id="btnHelp">规则</button>
+        <a class="btn-ghost" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="container">
+    <div class="meta-bar">
+        <span id="puzzleLabel">第 #1 题</span>
+        <span id="triesLabel">剩余 10 次</span>
+        <span id="streakLabel">连胜 0</span>
+    </div>
+
+    <section class="board" id="board" aria-label="猜词面板"></section>
+
+    <div class="toast" id="toast" aria-live="polite"></div>
+
+    <section class="input-zone">
+        <div class="input-row">
+            <input type="text" id="idiomInput" maxlength="4" autocomplete="off" placeholder="输入四字成语…" enterkeyhint="send">
+            <button type="button" class="btn-primary" id="btnSubmit">确认</button>
+        </div>
+        <div class="tool-row">
+            <button type="button" class="btn-soft" id="btnHint">💡 提示一字</button>
+            <button type="button" class="btn-soft" id="btnStrict">词库校验：宽松</button>
+            <button type="button" class="btn-soft" id="btnNext" hidden>下一题</button>
+            <button type="button" class="btn-soft" id="btnGiveUp">查看答案</button>
+        </div>
+    </section>
+
+    <section class="py-tracker" id="pyTracker">
+        <div class="py-title">拼音线索（青绿=位置对，暖橙=存在但换位，灰=未出现）</div>
+        <div class="py-grid" id="pyInitials"></div>
+        <div class="py-grid" id="pyFinals"></div>
+    </section>
+</main>
+
+<div class="modal" id="helpModal" hidden>
+    <div class="modal-card">
+        <h2>汉兜玩法说明</h2>
+        <p>你有 <strong>10 次</strong>机会猜测一个四字成语。每次提交后，每个字会按 <strong>汉字、声母、韵母、声调</strong> 四个维度给出颜色线索：</p>
+        <div class="legend">
+            <div><span class="chip exact">青绿</span> 该汉字或拼音部分在当前位置<strong>完全正确</strong></div>
+            <div><span class="chip misplaced">暖橙</span> 答案中包含该元素，但<strong>在其他字的位置</strong></div>
+            <div><span class="chip none">灰色</span> 答案中不包含该汉字或拼音元素</div>
+        </div>
+        <p class="tip">支持「每日挑战」（全家人同天同题）与「无限畅玩」模式，非常适合亲子记成语、练拼音！</p>
+        <button type="button" class="btn-primary" id="btnCloseHelp">知道了</button>
+    </div>
+</div>
+
+<script src="handle-data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+body {
+    background: radial-gradient(circle at 50% 35%, #1e293b 0%, #0f172a 75%);
+    color: #f1f5f9;
+    display: flex;
+    flex-direction: column;
+}
+.topbar { background: rgba(15, 23, 42, .85); border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.topbar h1 { color: #38bdf8; }
+.wrap { flex: 1; width: min(520px, 100%); margin: 0 auto; padding: 10px 12px 24px; gap: 10px; }
+.hud { display: flex; gap: 10px; width: 100%; justify-content: center; }
+.pill {
+    background: rgba(30, 41, 59, .9);
+    border: 1px solid rgba(148, 163, 184, .25);
+    border-radius: 99px;
+    padding: 6px 16px;
+    font-size: 13px;
+    color: #cbd5e1;
+}
+.pill strong { color: #38bdf8; font-size: 16px; margin-left: 4px; }
+.stage {
+    position: relative;
+    width: min(460px, 94vw);
+    aspect-ratio: 1 / 1;
+    touch-action: none;
+}
+#canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+.overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, .72);
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.card {
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-radius: 16px;
+    padding: 24px 30px;
+    text-align: center;
+}
+.card h2 { color: #fb7185; margin-bottom: 8px; }
+.card p { color: #cbd5e1; margin-bottom: 16px; }
+.btn-go {
+    padding: 10px 26px;
+    border: none;
+    border-radius: 99px;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.controls { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ctrl-btn {
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: #334155;
+    color: #f8fafc;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #1e293b;
+}
+.ctrl-btn:active { transform: translateY(2px); }
+.tip { font-size: 12px; color: #94a3b8; text-align: center; }

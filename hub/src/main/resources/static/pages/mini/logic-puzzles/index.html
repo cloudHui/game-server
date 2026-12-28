@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>逻辑谜题馆 · 四合一</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🧠 逻辑谜题馆</h1>
+    <div class="top-right">
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <nav class="tabs" id="gameTabs">
+        <button type="button" class="tab active" data-game="nonogram">🖼️ 数织</button>
+        <button type="button" class="tab" data-game="akari">💡 点灯</button>
+        <button type="button" class="tab" data-game="flow">🔗 连线</button>
+        <button type="button" class="tab" data-game="lightsout">🔦 翻灯</button>
+    </nav>
+
+    <div class="toolbar">
+        <select id="levelSelect" aria-label="选择关卡"></select>
+        <button type="button" class="btn-tool" id="btnMode" hidden>画笔：涂黑</button>
+        <button type="button" class="btn-tool" id="btnReset">🔄 重置</button>
+        <button type="button" class="btn-tool primary" id="btnNew">🎲 下一题</button>
+    </div>
+
+    <p class="rule" id="ruleText"></p>
+    <div class="stage" id="stage"></div>
+    <p class="status" id="statusText"></p>
+</main>
+
+<script src="nono.js"></script>
+<script src="akari.js"></script>
+<script src="flow-lights.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

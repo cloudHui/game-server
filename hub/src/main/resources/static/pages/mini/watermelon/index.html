@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>合成大西瓜</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🍉 合成大西瓜</h1>
+    <div class="top-right">
+        <button type="button" class="btn" id="btnSound">🔊 音效</button>
+        <button type="button" class="btn" id="btnRestart">重开</button>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="stage-wrap">
+    <div class="hud">
+        <div class="hud-box"><span class="label">得分</span><strong id="score">0</strong></div>
+        <div class="hud-box"><span class="label">最高</span><strong id="best">0</strong></div>
+        <div class="hud-box next-box"><span class="label">下一个</span><span id="nextIcon" class="next-icon">🍒</span></div>
+    </div>
+
+    <div class="board-shell" id="boardShell">
+        <canvas id="gameCanvas" width="400" height="580"></canvas>
+        <div class="overlay" id="overOverlay" hidden>
+            <div class="over-card">
+                <h2>🍉 本局结束</h2>
+                <p>最终得分：<strong id="finalScore">0</strong></p>
+                <p class="sub">最高纪录：<span id="finalBest">0</span></p>
+                <button type="button" class="btn-play" id="btnAgain">再来一局</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="chain-bar" id="chainBar" title="水果合成进化链"></div>
+    <p class="tip">按住拖动选落点，松手投放 · 两个相同水果碰撞即合成更大水果</p>
+</main>
+
+<script src="matter.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+:root {
+    --mc-head-bg: #1e1b4b;
+    --mc-accent: #eab308;
+    --mc-max: 500px;
+}
+body { background: #090d1f; color: #f8fafc; }
+.mc-hud { background: rgba(30, 41, 59, .9); color: #e2e8f0; }
+.mc-hud strong { color: #facc15; }
+.pac-box {
+    width: min(456px, 95vw);
+    aspect-ratio: 1 / 1;
+    border: 3px solid #2563eb;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #020617;
+    touch-action: none;
+}
+#canvas { width: 100%; height: 100%; display: block; }
+.dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 62px);
+    gap: 6px;
+}
+.pbtn {
+    height: 48px;
+    border: none;
+    border-radius: 10px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.mc-tip { color: #94a3b8; }

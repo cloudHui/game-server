@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>俄罗斯方块 · 掌机版</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🧱 俄罗斯方块</h1>
+    <div class="top-right">
+        <button type="button" class="btn" id="btnSound">🔊 音效</button>
+        <button type="button" class="btn" id="btnPause">暂停</button>
+        <button type="button" class="btn" id="btnRestart">重开</button>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="console">
+    <div class="screen-frame">
+        <canvas id="board" width="240" height="480"></canvas>
+        <aside class="side">
+            <div class="stat"><label>分数</label><strong id="score">0</strong></div>
+            <div class="stat"><label>最高</label><strong id="best">0</strong></div>
+            <div class="stat"><label>消行</label><strong id="lines">0</strong></div>
+            <div class="stat"><label>等级</label><strong id="level">1</strong></div>
+            <div class="preview-box">
+                <label>下一个</label>
+                <canvas id="nextCanvas" width="84" height="84"></canvas>
+            </div>
+            <div class="preview-box">
+                <label>暂存 (C)</label>
+                <canvas id="holdCanvas" width="84" height="84"></canvas>
+            </div>
+        </aside>
+        <div class="overlay" id="overlay" hidden>
+            <div class="over-box">
+                <h2 id="overTitle">游戏结束</h2>
+                <p id="overText">得分：0</p>
+                <button type="button" class="btn-start" id="btnStart">开始新局</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="pad">
+        <div class="dpad">
+            <button type="button" class="pad-btn" data-act="left">◀</button>
+            <button type="button" class="pad-btn" data-act="down">▼</button>
+            <button type="button" class="pad-btn" data-act="right">▶</button>
+        </div>
+        <div class="act-pad">
+            <button type="button" class="pad-btn accent" data-act="rotate">⟳ 旋转</button>
+            <button type="button" class="pad-btn drop" data-act="drop">⬇ 速降</button>
+            <button type="button" class="pad-btn hold" data-act="hold">⇄ 暂存</button>
+        </div>
+    </div>
+    <p class="tip">键盘：←/→ 移动 · ↑/X 旋转 · ↓ 软降 · 空格 硬降 · C 暂存 · P 暂停</p>
+</main>
+
+<script src="game.js"></script>
+</body>
+</html>

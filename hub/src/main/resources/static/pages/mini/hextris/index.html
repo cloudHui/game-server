@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>六边形消除 · Hextris</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>⬡ 六边形消除</h1>
+    <div class="top-right">
+        <button type="button" class="btn" id="btnPause">暂停</button>
+        <button type="button" class="btn" id="btnRestart">重开</button>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <div class="hud">
+        <div class="pill">得分 <strong id="score">0</strong></div>
+        <div class="pill">最高 <strong id="best">0</strong></div>
+        <div class="pill">连击 <strong id="combo">×1</strong></div>
+    </div>
+
+    <div class="stage" id="stage">
+        <canvas id="canvas" width="520" height="520"></canvas>
+        <div class="overlay" id="overlay" hidden>
+            <div class="card">
+                <h2 id="overTitle">六边形溢出</h2>
+                <p id="overMsg">得分：0</p>
+                <button type="button" class="btn-go" id="btnPlay">再来一局</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button type="button" class="ctrl-btn" id="btnLeft">⟲ 向左旋转</button>
+        <button type="button" class="ctrl-btn" id="btnRight">向右旋转 ⟳</button>
+    </div>
+    <p class="tip">点击画面左/右侧或按 ← / → 旋转中央六边形 · 3 个及以上同色相邻块自动消除</p>
+</main>
+
+<script src="game.js"></script>
+</body>
+</html>

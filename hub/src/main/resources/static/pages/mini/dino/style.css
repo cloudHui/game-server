@@ -1,0 +1,17 @@
+:root {
+    --mc-head-bg: #334155;
+    --mc-accent: #16a34a;
+    --mc-max: 680px;
+}
+body { background: #f1f5f9; }
+.dino-box {
+    width: 100%;
+    background: #fff;
+    border: 3px solid #cbd5e1;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .1);
+    touch-action: none;
+}
+#canvas { width: 100%; height: auto; aspect-ratio: 640 / 240; display: block; cursor: pointer; }
+.pad { flex: 1; padding: 13px; font-size: 15px; }

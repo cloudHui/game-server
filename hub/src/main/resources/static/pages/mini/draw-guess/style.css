@@ -1,0 +1,60 @@
+:root {
+    --mc-head-bg: linear-gradient(135deg, #ec4899, #f97316);
+    --mc-accent: #ec4899;
+    --mc-max: 900px;
+}
+body { background: linear-gradient(160deg, #fdf2f8 0%, #fff7ed 100%); }
+.play-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 12px;
+    align-items: start;
+}
+.pad-wrap {
+    background: #fff;
+    padding: 10px;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .08);
+}
+#canvas {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 560 / 380;
+    border: 2px solid #fbcfe8;
+    border-radius: 10px;
+    display: block;
+    background: #fff;
+    cursor: crosshair;
+    touch-action: none;
+}
+.sw {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #cbd5e1;
+    cursor: pointer;
+}
+.sw.active { box-shadow: 0 0 0 3px #ec4899; }
+.side-chat { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.players { font-size: 12.5px; color: #475569; background: #f8fafc; padding: 8px; border-radius: 8px; line-height: 1.6; }
+.chat-log {
+    height: 260px;
+    overflow-y: auto;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.chat-item.hit { color: #15803d; font-weight: 700; }
+.chat-item.sys { color: #9333ea; font-weight: 600; }
+.chat-row { display: flex; gap: 6px; }
+@media (max-width: 720px) {
+    .play-grid { grid-template-columns: 1fr; }
+    .chat-log { height: 160px; }
+}

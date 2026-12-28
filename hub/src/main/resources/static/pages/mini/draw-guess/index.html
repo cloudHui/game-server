@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>你画我猜 · 家庭派对</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🎨 你画我猜</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-card" id="joinCard">
+        <div class="mc-row">
+            <input class="mc-soft" id="nickInput" placeholder="你的昵称" style="width:120px;">
+            <input class="mc-soft" id="roomInput" placeholder="4位房号（留空新建）" style="width:160px;">
+            <button type="button" class="mc-primary" id="btnJoin">进入联机房</button>
+            <button type="button" class="mc-soft" id="btnLocalMode">离线传机猜词</button>
+        </div>
+    </div>
+
+    <div class="mc-hud">
+        <span id="roomBadge">离线模式</span>
+        <strong id="wordBanner" style="color:#dc2626;font-size:16px;">点击「下一词」开始作画</strong>
+        <button type="button" class="mc-soft" id="btnNextWord">换词/下轮</button>
+    </div>
+
+    <div class="play-grid">
+        <div class="pad-wrap">
+            <div class="mc-row" id="brushBar" style="margin-bottom:8px;">
+                <span id="colors" class="mc-row"></span>
+                <input type="range" id="sizeRange" min="3" max="24" value="7">
+                <button type="button" class="mc-soft" id="btnClear">清空画布</button>
+            </div>
+            <canvas id="canvas" width="560" height="380"></canvas>
+        </div>
+
+        <aside class="side-chat mc-card">
+            <div class="players" id="playersBox">单机/同屏猜词模式</div>
+            <div class="chat-log" id="chatLog"></div>
+            <div class="chat-row">
+                <input class="mc-soft" id="guessInput" placeholder="输入你猜的词…" style="flex:1;">
+                <button type="button" class="mc-primary" id="btnSend">猜！</button>
+            </div>
+        </aside>
+    </div>
+</main>
+<script src="draw-pad.js"></script>
+<script src="draw-party.js"></script>
+</body>
+</html>

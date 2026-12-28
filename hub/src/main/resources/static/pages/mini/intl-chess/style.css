@@ -1,0 +1,40 @@
+:root {
+    --mc-head-bg: #312e81;
+    --mc-accent: #4f46e5;
+    --mc-max: 520px;
+}
+body { background: linear-gradient(160deg, #eef2ff 0%, #e0e7ff 100%); }
+.chess-board {
+    width: min(460px, 95vw);
+    aspect-ratio: 1 / 1;
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    border: 6px solid #451a03;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 14px 32px rgba(30, 27, 75, .24);
+}
+.sq {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(26px, 7.5vw, 40px);
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+}
+.sq.light { background: #f3e5c7; }
+.sq.dark { background: #b58863; }
+.sq.sel { background: #fde047 !important; }
+.sq.last { box-shadow: inset 0 0 0 3px rgba(37, 99, 235, .65); }
+.sq.hint::after {
+    content: "";
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: rgba(22, 163, 74, .65);
+    position: absolute;
+}
+.sq.cap { box-shadow: inset 0 0 0 4px rgba(220, 38, 38, .75); }
+.piece-w { color: #ffffff; text-shadow: 0 1px 3px #1e293b, 0 0 2px #0f172a; }
+.piece-b { color: #0f172a; text-shadow: 0 1px 1px rgba(255, 255, 255, .45); }

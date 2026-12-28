@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>三国华容道 · Klotski</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🏯 三国华容道</h1>
+    <div class="top-right">
+        <select id="levelSelect" aria-label="选择棋局"></select>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <div class="hud">
+        <span>棋局：<strong id="lvName">横刀立马</strong></span>
+        <span>步数：<strong id="steps">0</strong></span>
+        <span>最佳：<strong id="best">-</strong></span>
+    </div>
+
+    <div class="board-frame">
+        <div class="board" id="board"></div>
+        <div class="exit-gate">⬇ 华容道出口 ⬇</div>
+    </div>
+
+    <div class="tools">
+        <button type="button" class="tool-btn" id="btnUndo">↩️ 撤回</button>
+        <button type="button" class="tool-btn" id="btnHint">💡 走一步提示</button>
+        <button type="button" class="tool-btn" id="btnRestart">🔄 重开</button>
+        <button type="button" class="tool-btn primary" id="btnNext">下一关 ▶</button>
+    </div>
+    <p class="status" id="status">拖动木块滑动，护送红木「曹操」抵达底部中央出口</p>
+</main>
+
+<script src="klotski-levels.js"></script>
+<script src="klotski-solver.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

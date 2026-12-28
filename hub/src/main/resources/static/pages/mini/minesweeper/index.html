@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>经典扫雷</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>💣 经典扫雷</h1>
+    <div class="top-right">
+        <select id="diffSelect" aria-label="选择难度">
+            <option value="easy" selected>初级 (9×9 · 10雷)</option>
+            <option value="medium">中级 (16×16 · 40雷)</option>
+            <option value="hard">高级 (30×16 · 99雷)</option>
+        </select>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <div class="panel">
+        <div class="led-bar">
+            <div class="led" id="mineCounter">010</div>
+            <button type="button" class="face-btn" id="faceBtn" title="重新开始">🙂</button>
+            <div class="led" id="timer">000</div>
+        </div>
+
+        <div class="touch-bar">
+            <button type="button" class="mode-btn active" id="btnDig">⛏️ 挖开模式</button>
+            <button type="button" class="mode-btn" id="btnFlag">🚩 插旗模式</button>
+        </div>
+
+        <div class="board-scroll">
+            <div class="mine-grid" id="mineGrid"></div>
+        </div>
+        <p class="status" id="statusText">首击绝对安全 · 电脑可右键插旗，点击数字可一键扫开周边</p>
+    </div>
+</main>
+
+<script src="game.js"></script>
+</body>
+</html>

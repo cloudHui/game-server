@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>认时钟与分数天平</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>⏰ 认时钟与分数天平</h1>
+    <a class="btn" id="backLink" href="../index.html">返回</a>
+</header>
+
+<main class="wrap">
+    <nav class="tabs">
+        <button type="button" class="tab active" data-tab="clock">⏰ 互动认时钟</button>
+        <button type="button" class="tab" data-tab="fraction">🍕 分数涂色与天平</button>
+    </nav>
+
+    <!-- 1. 互动认时钟 -->
+    <section class="panel" id="panel-clock">
+        <div class="bar">
+            <select id="clockMode">
+                <option value="quiz">闯关：拨出指定时间</option>
+                <option value="read">闯关：看表盘选时间</option>
+                <option value="free">自由拨针探索</option>
+            </select>
+            <select id="clockLevel">
+                <option value="hour">整点入门</option>
+                <option value="half" selected>整点与半点</option>
+                <option value="five">5 分钟间隔</option>
+                <option value="one">精准 1 分钟</option>
+            </select>
+            <span class="score-pill">答对：<strong id="clockScore">0</strong></span>
+        </div>
+
+        <div class="prompt-box" id="clockPrompt">请把指针拨到 03:30</div>
+
+        <div class="clock-stage">
+            <canvas id="clockCanvas" width="320" height="320"></canvas>
+        </div>
+
+        <div class="digital" id="clockDigital">03:00</div>
+
+        <div class="clock-btns" id="clockAdjust">
+            <button type="button" class="adj-btn" data-d="-60">-1小时</button>
+            <button type="button" class="adj-btn" data-d="60">+1小时</button>
+            <button type="button" class="adj-btn" data-d="-5">-5分</button>
+            <button type="button" class="adj-btn" data-d="5">+5分</button>
+            <button type="button" class="adj-btn" data-d="-1">-1分</button>
+            <button type="button" class="adj-btn" data-d="1">+1分</button>
+        </div>
+
+        <div class="choices" id="clockChoices" hidden></div>
+
+        <div class="submit-row" id="clockSubmitRow">
+            <button type="button" class="btn-go" id="clockCheck">提交答案</button>
+            <button type="button" class="btn-soft" id="clockNext">换一题</button>
+        </div>
+        <p class="feedback" id="clockFeedback">可以直接在表盘上拖动分针，或点下方按钮调整！</p>
+    </section>
+
+    <!-- 2. 分数天平 -->
+    <section class="panel" id="panel-fraction" hidden>
+        <div class="bar">
+            <select id="fracMode">
+                <option value="paint">闯关：按分数切披萨</option>
+                <option value="compare">闯关：分数比大小天平</option>
+            </select>
+            <span class="score-pill">答对：<strong id="fracScore">0</strong></span>
+        </div>
+
+        <div class="prompt-box" id="fracPrompt">请点击披萨块，涂出 3/4</div>
+
+        <div id="fracStage" class="frac-stage"></div>
+
+        <div class="submit-row" id="fracActions">
+            <button type="button" class="btn-go" id="fracCheck">确认提交</button>
+            <button type="button" class="btn-soft" id="fracNext">下一题</button>
+        </div>
+        <p class="feedback" id="fracFeedback"></p>
+    </section>
+</main>
+
+<script src="clock.js"></script>
+<script src="fraction.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

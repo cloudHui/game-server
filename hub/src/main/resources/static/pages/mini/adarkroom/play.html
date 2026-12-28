@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小黑屋 · A Dark Room</title>
+    <script src="../../../shared/app-base.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <style>
+        :root { --mc-head-bg: #18181b; }
+        body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: #fff; }
+        .frame { flex: 1; width: 100%; border: none; }
+    </style>
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🕯️ 小黑屋 · A Dark Room</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../index.html">返回小游戏</a>
+    </div>
+</header>
+<iframe class="frame" src="index.html?lang=zh_cn" title="小黑屋中文版"></iframe>
+<script>
+    document.getElementById('backLink').href = appUrl('/pages/mini/index.html');
+</script>
+</body>
+</html>

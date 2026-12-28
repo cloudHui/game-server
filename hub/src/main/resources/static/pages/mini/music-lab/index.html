@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>音乐启蒙实验室 · Music Lab</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🎵 音乐启蒙实验室</h1>
+    <a class="btn" id="backLink" href="../index.html">返回</a>
+</header>
+
+<main class="wrap">
+    <nav class="tabs">
+        <button type="button" class="tab active" data-tab="song">🎹 旋律积木</button>
+        <button type="button" class="tab" data-tab="draw">🎨 画画作曲</button>
+        <button type="button" class="tab" data-tab="rhythm">🥁 节拍鼓机</button>
+    </nav>
+
+    <!-- 1. 旋律积木 Song Maker -->
+    <section class="panel" id="panel-song">
+        <div class="bar">
+            <button type="button" class="btn-go" id="songPlay">▶ 播放</button>
+            <select id="songInst">
+                <option value="marimba">木琴 (马林巴)</option>
+                <option value="piano">电钢琴</option>
+                <option value="synth">奇幻合成器</option>
+            </select>
+            <label class="bpm-box">速度 <input type="range" id="songBpm" min="70" max="170" value="115"> <span id="songBpmVal">115</span></label>
+            <button type="button" class="btn-soft" id="songDemo">✨ 示例曲</button>
+            <button type="button" class="btn-soft" id="songClear">清空</button>
+        </div>
+        <div class="grid-scroll">
+            <div class="song-grid" id="songGrid"></div>
+        </div>
+        <p class="tip">点击彩色格子点亮音符（越靠上音越高），底部两行为底鼓与军鼓节拍</p>
+    </section>
+
+    <!-- 2. 画画作曲 Kandinsky -->
+    <section class="panel" id="panel-draw" hidden>
+        <div class="bar">
+            <button type="button" class="btn-go" id="drawPlay">▶ 演奏画作</button>
+            <div class="color-dots" id="drawColors">
+                <button type="button" class="cdot active" data-inst="0" style="background:#ef4444" title="木琴"></button>
+                <button type="button" class="cdot" data-inst="1" style="background:#3b82f6" title="钢琴"></button>
+                <button type="button" class="cdot" data-inst="2" style="background:#22c55e" title="弦乐"></button>
+                <button type="button" class="cdot" data-inst="3" style="background:#f59e0b" title="铃铛"></button>
+            </div>
+            <button type="button" class="btn-soft" id="drawUndo">撤销</button>
+            <button type="button" class="btn-soft" id="drawClear">清空画布</button>
+        </div>
+        <canvas id="drawCanvas" width="600" height="360"></canvas>
+        <p class="tip">在画布上随意涂画线条或圆圈，不同颜色是不同乐器，画得越高音越高！点「演奏画作」听见你的画！</p>
+    </section>
+
+    <!-- 3. 节拍鼓机 Rhythm -->
+    <section class="panel" id="panel-rhythm" hidden>
+        <div class="bar">
+            <button type="button" class="btn-go" id="rhythmPlay">▶ 播放节奏</button>
+            <select id="rhythmPreset">
+                <option value="pop">轻快流行 (4/4)</option>
+                <option value="march">小兵进行曲</option>
+                <option value="waltz">欢快圆舞曲</option>
+                <option value="empty">自由创作</option>
+            </select>
+            <button type="button" class="btn-soft" id="rhythmClear">清空</button>
+        </div>
+        <div class="rhythm-board" id="rhythmBoard"></div>
+        <p class="tip">点击圆点编排 4 种打击乐节奏，感受强弱拍韵律</p>
+    </section>
+</main>
+
+<script src="song.js"></script>
+<script src="draw-rhythm.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

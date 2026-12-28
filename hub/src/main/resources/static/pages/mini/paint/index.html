@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>儿童绘画与涂色板</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🎨 儿童绘画与涂色板</h1>
+    <div class="top-right">
+        <button type="button" class="btn" id="btnSave">💾 保存画作</button>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="toolbar">
+        <div class="group">
+            <button type="button" class="tbtn active" data-tool="brush">🖌️ 画笔</button>
+            <button type="button" class="tbtn" data-tool="rainbow">🌈 彩虹笔</button>
+            <button type="button" class="tbtn" data-tool="spray">✨ 蜡笔</button>
+            <button type="button" class="tbtn" data-tool="fill">🪣 油漆桶</button>
+            <button type="button" class="tbtn" data-tool="eraser">🧽 橡皮</button>
+        </div>
+        <div class="group">
+            <label class="size-lbl">粗细 <input type="range" id="sizeRange" min="3" max="36" value="10"></label>
+            <select id="tplSelect" aria-label="选择涂色线稿">
+                <option value="blank">空白画纸</option>
+                <option value="cat">🐱 可爱小猫</option>
+                <option value="rocket">🚀 太空火箭</option>
+                <option value="fish">🐠 海底小鱼</option>
+                <option value="house">🏠 童话小屋</option>
+                <option value="butterfly">🦋 蝴蝶花园</option>
+                <option value="cake">🎂 生日蛋糕</option>
+            </select>
+            <button type="button" class="tbtn" id="btnUndo">↩️ 撤销</button>
+            <button type="button" class="tbtn" id="btnRedo">↪️ 重做</button>
+            <button type="button" class="tbtn danger" id="btnClear">🗑️ 清空</button>
+        </div>
+    </section>
+
+    <div class="palette" id="palette"></div>
+
+    <div class="canvas-shell">
+        <canvas id="canvas" width="760" height="520"></canvas>
+    </div>
+    <p class="tip">选一张线稿模板后切换到「🪣 油漆桶」，点击封闭区域即可一键上色！</p>
+</main>
+
+<script src="game.js"></script>
+</body>
+</html>

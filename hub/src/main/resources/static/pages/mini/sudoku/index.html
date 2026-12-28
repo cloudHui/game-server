@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>数独 · Sudoku</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🔢 经典数独</h1>
+    <div class="top-right">
+        <select id="diffSelect" aria-label="选择难度">
+            <option value="kid4">4×4 儿童启蒙</option>
+            <option value="easy" selected>9×9 简单</option>
+            <option value="medium">9×9 中等</option>
+            <option value="hard">9×9 困难</option>
+            <option value="very-hard">9×9 专家</option>
+        </select>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <div class="meta">
+        <span>用时：<strong id="timer">00:00</strong></span>
+        <span>错误：<strong id="mistakes">0</strong></span>
+        <button type="button" class="btn-sm" id="btnNew">新题</button>
+    </div>
+
+    <div class="board" id="board" aria-label="数独棋盘"></div>
+
+    <div class="tools">
+        <button type="button" class="tool-btn" id="btnUndo">↩️ 撤回</button>
+        <button type="button" class="tool-btn" id="btnErase">🧹 擦除</button>
+        <button type="button" class="tool-btn" id="btnNote">✏️ 笔记：关</button>
+        <button type="button" class="tool-btn" id="btnHint">💡 提示</button>
+    </div>
+
+    <div class="numpad" id="numpad"></div>
+    <p class="status" id="status">选中空格后点击下方数字（电脑也可直接按数字键与方向键）</p>
+</main>
+
+<script src="sudoku-engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>笨鸟先飞 · Flappy Bird</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🐦 笨鸟先飞</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnRestart">重开</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span>得分：<strong id="score">0</strong></span>
+        <span>最高：<strong id="best">0</strong></span>
+        <span>奖牌：<strong id="medal">-</strong></span>
+    </div>
+    <div class="fly-box">
+        <canvas id="canvas" width="380" height="520"></canvas>
+    </div>
+    <p class="mc-tip">点击画面或按空格让小鸟振翅飞过水管 · 10分铜牌 / 25分银牌 / 50分金牌</p>
+</main>
+<script src="flappy-draw.js"></script>
+<script src="flappy-game.js"></script>
+</body>
+</html>

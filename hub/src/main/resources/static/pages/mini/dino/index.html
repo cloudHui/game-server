@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小恐龙跑酷 · T-Rex Runner</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🦖 小恐龙跑酷</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnRestart">重开</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span>得分：<strong id="score">00000</strong></span>
+        <span>最高：<strong id="best">00000</strong></span>
+        <span>速度：<strong id="speed">1.0x</strong></span>
+    </div>
+    <div class="dino-box">
+        <canvas id="canvas" width="640" height="240"></canvas>
+    </div>
+    <div class="mc-row" style="width:100%;">
+        <button type="button" class="mc-primary pad" id="btnJump">⬆ 跳跃（空格 / ↑）</button>
+        <button type="button" class="mc-soft pad" id="btnDuck">⬇ 低头躲避（↓）</button>
+    </div>
+    <p class="mc-tip">点击画面或按空格起跳，长按下蹲可躲避空中翼龙，每 500 分昼夜交替！</p>
+</main>
+<script src="dino-draw.js"></script>
+<script src="dino-game.js"></script>
+</body>
+</html>

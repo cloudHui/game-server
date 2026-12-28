@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>自由钢琴 · AutoPiano 离线版</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+    <h1>🎹 自由钢琴</h1>
+    <div class="top-right">
+        <label class="chk"><input type="checkbox" id="chkLabels" checked> 显示键位/唱名</label>
+        <a class="btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="wrap">
+    <section class="song-bar">
+        <select id="songSelect" aria-label="选择曲谱"></select>
+        <button type="button" class="btn-go" id="btnAuto">▶ 自动演奏</button>
+        <button type="button" class="btn-teach" id="btnTeach">🎓 跟弹教学</button>
+        <button type="button" class="btn-soft" id="btnStop">⏹ 停止</button>
+    </section>
+
+    <section class="sheet-box" id="sheetBox">
+        <div class="sheet-title" id="sheetTitle">点击琴键自由弹奏，或选一首曲谱自动演奏 / 亮灯跟弹</div>
+        <div class="sheet-notes" id="sheetNotes"></div>
+    </section>
+
+    <section class="piano-scroll">
+        <div class="piano" id="piano"></div>
+    </section>
+
+    <p class="tip">电脑键盘：Z~M 低音区 · A~J / Q~U 中高音区 · 手机/平板支持多指直接触控滑奏</p>
+</main>
+
+<script src="piano-songs.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

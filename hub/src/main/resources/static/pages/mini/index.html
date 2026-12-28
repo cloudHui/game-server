@@ -14,7 +14,7 @@
         body {
             margin: 0;
             min-height: 100vh;
-            font-family: "Microsoft YaHei", sans-serif;
+            font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
             background: #f6f5fb;
             color: #29263b
         }
@@ -43,132 +43,510 @@
         }
 
         main {
-            max-width: 1100px;
-            margin: 30px auto;
+            max-width: 1120px;
+            margin: 22px auto 36px;
             padding: 0 20px
+        }
+
+        .cat-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .cat-btn {
+            padding: 7px 15px;
+            border: 1px solid #d7d2ee;
+            border-radius: 99px;
+            background: #fff;
+            color: #4c3f82;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .15s;
+        }
+
+        .cat-btn:hover {
+            border-color: #7357e8;
+            color: #7357e8;
+        }
+
+        .cat-btn.active {
+            background: linear-gradient(135deg, #5b40d2, #7357e8);
+            border-color: transparent;
+            color: #fff;
+            box-shadow: 0 4px 12px rgba(91, 64, 210, .26);
         }
 
         .grid {
             display: grid;
-            grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
             gap: 18px
         }
 
         .card {
-            padding: 24px;
-            min-height: 200px;
+            padding: 22px;
+            min-height: 204px;
             border-radius: 14px;
             background: #fff;
-            box-shadow: 0 7px 20px #0004;
+            box-shadow: 0 7px 20px rgba(41, 38, 59, .1);
             display: flex;
             flex-direction: column;
-            justify-content: space-between
+            justify-content: space-between;
+            transition: transform .15s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+        }
+
+        .card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
         .icon {
-            font-size: 44px
+            font-size: 40px
+        }
+
+        .badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 99px;
+            background: #f0edff;
+            color: #5b40d2;
         }
 
         .card h2 {
-            margin: 8px 0
+            margin: 8px 0 6px;
+            font-size: 18px;
         }
 
         .card p {
             color: #69757a;
-            line-height: 1.6
+            line-height: 1.55;
+            font-size: 13.5px;
+            margin: 0 0 14px;
         }
 
         .go {
-            padding: 11px;
+            padding: 10px;
             border-radius: 8px;
             color: #fff;
             text-decoration: none;
             text-align: center;
             background: #7357e8;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .go:hover {
+            background: #5b40d2;
         }
     </style>
 </head>
 <body>
 <header><h1>休闲小游戏</h1><a class="back" href="../../pages/lobby/entertainment.html">返回娱乐</a></header>
 <main>
-    <section class="grid paged-grid" data-card-pager>
-        <article class="card">
+    <nav class="cat-bar" id="catBar" aria-label="游戏分类">
+        <button type="button" class="cat-btn active" data-cat="all">全部</button>
+        <button type="button" class="cat-btn" data-cat="puzzle">益智消除</button>
+        <button type="button" class="cat-btn" data-cat="board">棋类纸牌</button>
+        <button type="button" class="cat-btn" data-cat="kids">亲子启蒙</button>
+        <button type="button" class="cat-btn" data-cat="arcade">复古街机</button>
+        <button type="button" class="cat-btn" data-cat="party">多人派对</button>
+    </nav>
+
+    <section class="grid paged-grid" id="miniGrid" data-card-pager data-filterable data-page-size="6">
+        <!-- 经典益智 & 消除（第 1 批新增 11 款 + 原有星河 2048） -->
+        <article class="card" data-cat="puzzle">
             <div>
-                <div class="icon">🌌</div>
+                <div class="card-head"><div class="icon">🀄</div><span class="badge">益智消除</span></div>
+                <h2>汉兜 · 成语猜词</h2>
+                <p>中文成语与声母/韵母/声调 Wordle，支持每日挑战与无限模式。源自 antfu/handle。</p>
+            </div>
+            <a class="go" href="handle/index.html">开始猜成语</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🍉</div><span class="badge">益智消除</span></div>
+                <h2>合成大西瓜</h2>
+                <p>物理堆叠合并水果，触屏拖动松手即落，从樱桃一路合成大西瓜。</p>
+            </div>
+            <a class="go" href="watermelon/index.html">开始合成</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🐟</div><span class="badge">益智消除</span></div>
+                <h2>鱼了个鱼</h2>
+                <p>多层遮挡三消，含 5 种道具与萌宠/水果/识字/英语主题皮肤。源自 yulegeyu。</p>
+            </div>
+            <a class="go" href="yulegeyu/index.html">开始消除</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🧱</div><span class="badge">益智消除</span></div>
+                <h2>俄罗斯方块</h2>
+                <p>复古掌机版，7-Bag 公平随机、影子落点、暂存与手机大号虚拟按键。</p>
+            </div>
+            <a class="go" href="tetris/index.html">开始方块</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">⬡</div><span class="badge">益智消除</span></div>
+                <h2>六边形消除</h2>
+                <p>左右旋转中央六边形，让三块以上同色相接连击消除，节奏爽快。</p>
+            </div>
+            <a class="go" href="hextris/index.html">进入六边形</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">💣</div><span class="badge">益智消除</span></div>
+                <h2>经典扫雷</h2>
+                <p>初/中/高级三档难度，首击安全、数字一键扫开与手机端插旗切换。</p>
+            </div>
+            <a class="go" href="minesweeper/index.html">开始扫雷</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🔢</div><span class="badge">益智消除</span></div>
+                <h2>经典数独</h2>
+                <p>含 4×4 儿童启蒙与 9×9 四档难度，支持候选笔记、冲突提示与智能提示。</p>
+            </div>
+            <a class="go" href="sudoku/index.html">开始数独</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🏯</div><span class="badge">益智消除</span></div>
+                <h2>三国华容道</h2>
+                <p>横刀立马等 18 套经典古局，支持触屏拖拽滑动与 BFS 最优解一步提示。</p>
+            </div>
+            <a class="go" href="klotski/index.html">闯华容道</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">📦</div><span class="badge">益智消除</span></div>
+                <h2>经典推箱子</h2>
+                <p>20 关渐进式推箱挑战，支持无限步撤回、触屏滑动手势与虚拟方向键。</p>
+            </div>
+            <a class="go" href="sokoban/index.html">开始推箱</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🔴🔵</div><span class="badge">益智消除</span></div>
+                <h2>0h h1 &amp; 0h n0</h2>
+                <p>两款极简高颜值逻辑推理游戏合一，动态出题与实时规则提示。</p>
+            </div>
+            <a class="go" href="oh-logic/index.html">进入推理</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🧠</div><span class="badge">益智消除</span></div>
+                <h2>逻辑谜题馆</h2>
+                <p>数织像素画、点灯、同色连线、翻灯四合一经典纸笔逻辑谜题集。</p>
+            </div>
+            <a class="go" href="logic-puzzles/index.html">打开谜题馆</a>
+        </article>
+        <article class="card" data-cat="puzzle">
+            <div>
+                <div class="card-head"><div class="icon">🌌</div><span class="badge">益智消除</span></div>
                 <h2>星河 2048</h2>
-                <p>滑动合并星体，从微小星尘一路探索到璀璨宇宙，支持手机全屏游玩。</p></div>
-            <a class="go" href="2048/index.html">开始探索</a></article>
-        <article class="card">
+                <p>滑动合并星体，从微小星尘一路探索到璀璨宇宙，支持手机全屏游玩。</p>
+            </div>
+            <a class="go" href="2048/index.html">开始探索</a>
+        </article>
+
+        <!-- 棋类纸牌（第 4 批新增 7 款 + 原有五子棋/中国象棋） -->
+        <article class="card" data-cat="board">
             <div>
-                <div class="icon">⚫⚪</div>
+                <div class="card-head"><div class="icon">✈️</div><span class="badge">棋类纸牌</span></div>
+                <h2>中国飞行棋</h2>
+                <p>1~4 人同屏与 AI 自由配桌，含起飞、同色跳跃、超级飞航与撞机经典规则。</p>
+            </div>
+            <a class="go" href="ludo/index.html">开始飞行棋</a>
+        </article>
+        <article class="card" data-cat="board">
+            <div>
+                <div class="card-head"><div class="icon">⚫⚪</div><span class="badge">棋类纸牌</span></div>
+                <h2>黑白棋（翻转棋）</h2>
+                <p>本地双人、4 档 Alpha-Beta 人机 AI 与 1v1 联机匹配对战。</p>
+            </div>
+            <a class="go" href="reversi/index.html">进入黑白棋</a>
+        </article>
+        <article class="card" data-cat="board">
+            <div>
+                <div class="card-head"><div class="icon">🔴🟡</div><span class="badge">棋类纸牌</span></div>
+                <h2>四子棋</h2>
+                <p>重力落子连四成胜，支持本地双人、4 档 AI 与 1v1 联机对战。</p>
+            </div>
+            <a class="go" href="connect4/index.html">进入四子棋</a>
+        </article>
+        <article class="card" data-cat="board">
+            <div>
+                <div class="card-head"><div class="icon">♔</div><span class="badge">棋类纸牌</span></div>
+                <h2>国际象棋</h2>
+                <p>支持王车易位、兵升变与将军判定，含双人、人机 AI 与 1v1 联机匹配。</p>
+            </div>
+            <a class="go" href="intl-chess/index.html">进入国际象棋</a>
+        </article>
+        <article class="card" data-cat="board">
+            <div>
+                <div class="card-head"><div class="icon">🃏</div><span class="badge">棋类纸牌</span></div>
+                <h2>单人纸牌合集</h2>
+                <p>经典纸牌接龙、蜘蛛纸牌、空当接龙三合一，长辈休闲解压最爱。</p>
+            </div>
+            <a class="go" href="solitaire/index.html">开始纸牌</a>
+        </article>
+        <article class="card" data-cat="party">
+            <div>
+                <div class="card-head"><div class="icon">🎨</div><span class="badge">多人派对</span></div>
+                <h2>你画我猜</h2>
+                <p>建房邀请家人实时同步作画与猜词计分，也支持离线同屏传机猜词。</p>
+            </div>
+            <a class="go" href="draw-guess/index.html">开启派对</a>
+        </article>
+        <article class="card" data-cat="party">
+            <div>
+                <div class="card-head"><div class="icon">🟥🟨</div><span class="badge">多人派对</span></div>
+                <h2>UNO 纸牌</h2>
+                <p>老少皆宜 4 人牌桌，完整 +2/+4/反转/跳过/变色与喊 UNO 规则。</p>
+            </div>
+            <a class="go" href="uno/index.html">来局 UNO</a>
+        </article>
+        <article class="card" data-cat="party">
+            <div>
+                <div class="card-head"><div class="icon">♠️</div><span class="badge">多人派对</span></div>
+                <h2>德州扑克</h2>
+                <p>标准 7 选 5 牌型评估，4 人桌盲注、翻牌/转牌/河牌/全下与筹码存档。</p>
+            </div>
+            <a class="go" href="texas/index.html">上桌德州</a>
+        </article>
+        <article class="card" data-cat="board">
+            <div>
+                <div class="card-head"><div class="icon">⚫⚪</div><span class="badge">棋类纸牌</span></div>
                 <h2>五子棋</h2>
-                <p>本地双人、人机和联机 1v1。人机模式支持入门、标准、挑战、大师四个 AI 等级。</p></div>
-            <a class="go" href="gomoku/index.html">进入五子棋</a></article>
-        <article class="card">
+                <p>本地双人、人机和联机 1v1。人机模式支持入门、标准、挑战、大师四个 AI 等级。</p>
+            </div>
+            <a class="go" href="gomoku/index.html">进入五子棋</a>
+        </article>
+        <article class="card" data-cat="board">
             <div>
-                <div class="icon">♜</div>
+                <div class="card-head"><div class="icon">♜</div><span class="badge">棋类纸牌</span></div>
                 <h2>中国象棋</h2>
-                <p>人机对战和联机 1v1。人机模式支持入门、标准、挑战、大师四个 AI 等级。</p></div>
-            <a class="go" href="chess/index.html">进入象棋</a></article>
-        <article class="card">
+                <p>人机对战和联机 1v1。人机模式支持入门、标准、挑战、大师四个 AI 等级。</p>
+            </div>
+            <a class="go" href="chess/index.html">进入象棋</a>
+        </article>
+
+        <!-- 复古街机（第 3 批新增 6 款 + 原有坦克大战） -->
+        <article class="card" data-cat="arcade">
             <div>
-                <div class="icon">🛡️</div>
+                <div class="card-head"><div class="icon">🏗️</div><span class="badge">复古街机</span></div>
+                <h2>盖楼大师</h2>
+                <p>看准吊钩摇摆时机释放楼层，精准对齐连击冲上云霄。源自 tower_game。</p>
+            </div>
+            <a class="go" href="tower/index.html">开始盖楼</a>
+        </article>
+        <article class="card" data-cat="arcade">
+            <div>
+                <div class="card-head"><div class="icon">🦖</div><span class="badge">复古街机</span></div>
+                <h2>小恐龙跑酷</h2>
+                <p>经典离线恐龙跳跃跑酷，躲避仙人掌与翼龙，每 500 分昼夜交替。</p>
+            </div>
+            <a class="go" href="dino/index.html">开始奔跑</a>
+        </article>
+        <article class="card" data-cat="arcade">
+            <div>
+                <div class="card-head"><div class="icon">🟡</div><span class="badge">复古街机</span></div>
+                <h2>经典吃豆人</h2>
+                <p>19×19 经典迷宫吃豆躲避幽灵，吃下能量豆即可短暂反杀幽灵。</p>
+            </div>
+            <a class="go" href="pacman/index.html">进入吃豆人</a>
+        </article>
+        <article class="card" data-cat="arcade">
+            <div>
+                <div class="card-head"><div class="icon">🐦</div><span class="badge">复古街机</span></div>
+                <h2>笨鸟先飞</h2>
+                <p>单指振翅穿越绿色水管，挑战铜牌、银牌与金牌纪录。源自 clumsy-bird。</p>
+            </div>
+            <a class="go" href="flappy/index.html">开始起飞</a>
+        </article>
+        <article class="card" data-cat="arcade">
+            <div>
+                <div class="card-head"><div class="icon">🏰</div><span class="badge">复古街机</span></div>
+                <h2>经典塔防</h2>
+                <p>双地图路径布防，机枪/冰冻/加农炮/激光四塔升级，抵御无尽波次。</p>
+            </div>
+            <a class="go" href="tower-defense/index.html">开始布防</a>
+        </article>
+        <article class="card" data-cat="arcade">
+            <div>
+                <div class="card-head"><div class="icon">🕯️</div><span class="badge">复古街机</span></div>
+                <h2>小黑屋</h2>
+                <p>高口碑文字生存与资源经营神作（官方简体中文版，本地自动存档）。</p>
+            </div>
+            <a class="go" href="adarkroom/play.html">点亮篝火</a>
+        </article>
+        <article class="card" data-cat="arcade">
+            <div>
+                <div class="card-head"><div class="icon">🛡️</div><span class="badge">复古街机</span></div>
                 <h2>坦克大战</h2>
-                <p>纯本地打电脑，打开后才初始化游戏。</p></div>
-            <a class="go" href="tank/index.html">进入坦克</a></article>
-        <article class="card">
+                <p>纯本地打电脑，打开后才初始化游戏。</p>
+            </div>
+            <a class="go" href="tank/index.html">进入坦克</a>
+        </article>
+
+        <!-- 亲子启蒙（第 2 批新增 6 款 + 原有 8 款） -->
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🏎️</div>
+                <div class="card-head"><div class="icon">🤖</div><span class="badge">亲子启蒙</span></div>
+                <h2>Blockly 编程闯关</h2>
+                <p>Google 官方少儿编程积木 7 大关卡（拼图/迷宫/小鸟/海龟/电影/音乐/池塘），离线中文版。</p>
+            </div>
+            <a class="go" href="blockly-games/play.html">开始编程</a>
+        </article>
+        <article class="card" data-cat="kids">
+            <div>
+                <div class="card-head"><div class="icon">🎵</div><span class="badge">亲子启蒙</span></div>
+                <h2>音乐启蒙实验室</h2>
+                <p>旋律积木、画画作曲、节拍鼓机三合一，涂涂画画就能演奏音乐。</p>
+            </div>
+            <a class="go" href="music-lab/index.html">进入实验室</a>
+        </article>
+        <article class="card" data-cat="kids">
+            <div>
+                <div class="card-head"><div class="icon">🎹</div><span class="badge">亲子启蒙</span></div>
+                <h2>自由钢琴</h2>
+                <p>36 键离线合成钢琴，内置小星星/天空之城/卡农等简谱自动演奏与亮灯跟弹。</p>
+            </div>
+            <a class="go" href="piano/index.html">弹奏钢琴</a>
+        </article>
+        <article class="card" data-cat="kids">
+            <div>
+                <div class="card-head"><div class="icon">🎨</div><span class="badge">亲子启蒙</span></div>
+                <h2>儿童绘画与涂色板</h2>
+                <p>画笔、彩虹笔、油漆桶一键填色，内置 6 套儿童涂色线稿模板，支持保存画作。</p>
+            </div>
+            <a class="go" href="paint/index.html">开始画画</a>
+        </article>
+        <article class="card" data-cat="kids">
+            <div>
+                <div class="card-head"><div class="icon">⏰</div><span class="badge">亲子启蒙</span></div>
+                <h2>认时钟与分数天平</h2>
+                <p>互动拨针认表盘时间 + 彩色披萨切块与分数比大小，小学数学启蒙神器。</p>
+            </div>
+            <a class="go" href="clock-fraction/index.html">开始闯关</a>
+        </article>
+        <article class="card" data-cat="kids">
+            <div>
+                <div class="card-head"><div class="icon">🧩</div><span class="badge">亲子启蒙</span></div>
+                <h2>家庭照片拼图</h2>
+                <p>支持直接选用家庭相册照片、本地选图或内置卡通画，3×3~6×6 趣味拼图。</p>
+            </div>
+            <a class="go" href="jigsaw/index.html">开始拼图</a>
+        </article>
+        <article class="card" data-cat="kids">
+            <div>
+                <div class="card-head"><div class="icon">🏎️</div><span class="badge">亲子启蒙</span></div>
                 <h2>小汽车比大小</h2>
-                <p>驾驶小汽车选择正确车道，完成数数、比大小和加减法闯关。</p></div>
-            <a class="go" href="escape-run/index.html">开始闯关</a></article>
-        <article class="card">
+                <p>驾驶小汽车选择正确车道，完成数数、比大小和加减法闯关。</p>
+            </div>
+            <a class="go" href="escape-run/index.html">开始闯关</a>
+        </article>
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🔤</div>
+                <div class="card-head"><div class="icon">🔤</div><span class="badge">亲子启蒙</span></div>
                 <h2>Phonics 拼读</h2>
-                <p>字母发音、Magic E、猜词等英语拼读练习。源自 Phonics-Tejahussain。</p></div>
-            <a class="go" href="phonics/index.html">开始拼读</a></article>
-        <article class="card">
+                <p>字母发音、Magic E、猜词等英语拼读练习。源自 Phonics-Tejahussain。</p>
+            </div>
+            <a class="go" href="phonics/index.html">开始拼读</a>
+        </article>
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🧩</div>
+                <div class="card-head"><div class="icon">🧩</div><span class="badge">亲子启蒙</span></div>
                 <h2>七巧板</h2>
-                <p>拖拽旋转拼块完成图形，锻炼空间想象。参照 tangram-app。</p></div>
-            <a class="go" href="tangram/index.html">开始七巧板</a></article>
-        <article class="card">
+                <p>拖拽旋转拼块完成图形，锻炼空间想象。参照 tangram-app。</p>
+            </div>
+            <a class="go" href="tangram/index.html">开始七巧板</a>
+        </article>
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🎓</div>
+                <div class="card-head"><div class="icon">🎓</div><span class="badge">亲子启蒙</span></div>
                 <h2>启蒙乐园</h2>
-                <p>数数、记忆翻牌、认颜色等儿童活动。参照 GCompris 思路的 Web 轻量版。</p></div>
-            <a class="go" href="gcompris/index.html">进入启蒙乐园</a></article>
-        <article class="card">
+                <p>数数、记忆翻牌、认颜色等儿童活动。参照 GCompris 思路的 Web 轻量版。</p>
+            </div>
+            <a class="go" href="gcompris/index.html">进入启蒙乐园</a>
+        </article>
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🔫</div>
+                <div class="card-head"><div class="icon">🔫</div><span class="badge">亲子启蒙</span></div>
                 <h2>字母射击</h2>
-                <p>键盘射击下落字母，练习字母识别。源自 ai-to-games / letter-fire。</p></div>
-            <a class="go" href="letter-fire/index.html">开始射击</a></article>
-        <article class="card">
+                <p>键盘射击下落字母，练习字母识别。源自 ai-to-games / letter-fire。</p>
+            </div>
+            <a class="go" href="letter-fire/index.html">开始射击</a>
+        </article>
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🔢</div>
+                <div class="card-head"><div class="icon">🔢</div><span class="badge">亲子启蒙</span></div>
                 <h2>数字射击</h2>
-                <p>键盘射击下落数字，55 关从一位到四位数，击中后朗读中文读音，80 分通关。</p></div>
-            <a class="go" href="number-fire/index.html">开始射击</a></article>
-        <article class="card">
+                <p>键盘射击下落数字，55 关从一位到四位数，击中后朗读中文读音，80 分通关。</p>
+            </div>
+            <a class="go" href="number-fire/index.html">开始射击</a>
+        </article>
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🗺️</div>
+                <div class="card-head"><div class="icon">🗺️</div><span class="badge">亲子启蒙</span></div>
                 <h2>数学迷宫</h2>
-                <p>迷宫中选择正确答案房间，躲避敌人。参照 MathQuestMaze 玩法。</p></div>
-            <a class="go" href="math-quest-maze/index.html">进入迷宫</a></article>
-        <article class="card">
+                <p>迷宫中选择正确答案房间，躲避敌人。参照 MathQuestMaze 玩法。</p>
+            </div>
+            <a class="go" href="math-quest-maze/index.html">进入迷宫</a>
+        </article>
+        <article class="card" data-cat="kids">
             <div>
-                <div class="icon">🧩</div>
+                <div class="card-head"><div class="icon">🧩</div><span class="badge">亲子启蒙</span></div>
                 <h2>小朋友连连看</h2>
-                <p>把相同图案连起来，并铺满棋盘。适合 3–12 岁儿童，支持触屏游玩。</p></div>
-            <a class="go" href="kids-match/index.html">开始连连看</a></article>
+                <p>把相同图案连起来，并铺满棋盘。适合 3–12 岁儿童，支持触屏游玩。</p>
+            </div>
+            <a class="go" href="kids-match/index.html">开始连连看</a>
+        </article>
     </section>
 </main>
 <script>
     document.querySelector('a.back').href = appUrl('/pages/lobby/entertainment.html');
 </script>
 <script src="../../shared/card-pager.js"></script>
+<script>
+    (function () {
+        var grid = document.getElementById('miniGrid');
+        var cards = Array.prototype.slice.call(grid.querySelectorAll('.card'));
+        var btns = Array.prototype.slice.call(document.querySelectorAll('#catBar .cat-btn'));
+        var savedCat = sessionStorage.getItem('mini-cat') || 'all';
+
+        function applyCat(cat, resetPage) {
+            btns.forEach(function (b) {
+                b.classList.toggle('active', b.getAttribute('data-cat') === cat);
+            });
+            cards.forEach(function (c) {
+                var match = cat === 'all' || c.getAttribute('data-cat') === cat;
+                if (match) c.removeAttribute('data-filter-hidden');
+                else c.setAttribute('data-filter-hidden', '1');
+            });
+            sessionStorage.setItem('mini-cat', cat);
+            if (typeof grid._refreshPager === 'function') {
+                grid._refreshPager(resetPage);
+            }
+        }
+
+        btns.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                applyCat(btn.getAttribute('data-cat'), true);
+            });
+        });
+        applyCat(savedCat, false);
+    })();
+</script>
 </body>
 </html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>德州扑克 · Texas Hold'em</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>♠️ 德州扑克</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnRebuy">免费补码</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span>阶段：<strong id="stageText">等待开局</strong></span>
+        <span>底池：<strong id="potText" style="color:#d97706;">0</strong></span>
+        <span>需跟注：<strong id="needText">0</strong></span>
+    </div>
+
+    <div class="seats" id="aiSeats"></div>
+
+    <section class="table-felt">
+        <div class="board-cards" id="boardCards"></div>
+        <div class="result-line" id="msgLine">点击「开始新一手」发牌（小盲 10 / 大盲 20）</div>
+    </section>
+
+    <section class="my-zone mc-card">
+        <div class="mc-row" style="justify-content:space-between;width:100%;margin-bottom:8px;">
+            <strong>👤 你的手牌 · 筹码：<span id="myChips" style="color:#15803d;">1000</span></strong>
+            <span id="myRank" style="color:#2563eb;font-weight:700;"></span>
+        </div>
+        <div class="mc-row" id="myCards" style="margin-bottom:12px;"></div>
+        <div class="mc-row" id="actionBar">
+            <button type="button" class="mc-soft" id="btnFold">弃牌</button>
+            <button type="button" class="mc-primary" id="btnCall">过牌 / 跟注</button>
+            <button type="button" class="mc-primary" id="btnRaise" style="background:#d97706;">加注 +40</button>
+            <button type="button" class="mc-primary" id="btnAllin" style="background:#dc2626;">全下 All-in</button>
+            <button type="button" class="mc-primary" id="btnDeal" style="background:#16a34a;">▶ 开始新一手</button>
+        </div>
+    </section>
+</main>
+<script src="texas-eval.js"></script>
+<script src="texas-game.js"></script>
+</body>
+</html>

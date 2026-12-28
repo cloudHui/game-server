@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>中国飞行棋 · Aeroplane Chess</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>✈️ 中国飞行棋</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnSetup">重新配人</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-card" id="setupBox">
+        <div class="setup-grid">
+            <label>🔴 红方 <select id="seat0"><option value="human" selected>玩家</option><option value="ai">电脑AI</option><option value="off">关闭</option></select></label>
+            <label>🟢 绿方 <select id="seat1"><option value="human">玩家</option><option value="ai" selected>电脑AI</option><option value="off">关闭</option></select></label>
+            <label>🟡 黄方 <select id="seat2"><option value="human">玩家</option><option value="ai" selected>电脑AI</option><option value="off">关闭</option></select></label>
+            <label>🔵 蓝方 <select id="seat3"><option value="human">玩家</option><option value="ai" selected>电脑AI</option><option value="off">关闭</option></select></label>
+        </div>
+        <div class="mc-row" style="margin-top:10px;">
+            <button type="button" class="mc-primary" id="btnStart">开始飞行棋</button>
+        </div>
+    </div>
+
+    <div class="mc-hud">
+        <span id="turnText">准备开局</span>
+        <span class="dice-show" id="diceText">🎲 -</span>
+        <button type="button" class="mc-primary" id="btnRoll" disabled>🎲 掷骰子</button>
+    </div>
+
+    <div class="board-box">
+        <canvas id="canvas" width="520" height="520"></canvas>
+    </div>
+    <p class="mc-tip" id="logText">掷出 5 或 6 可起飞，掷出 6 可再掷一次 · 落到同色格可跳跃，触发飞航直跨对面，撞到敌机送回基地！</p>
+</main>
+<script src="ludo-map.js"></script>
+<script src="ludo-draw.js"></script>
+<script src="ludo-game.js"></script>
+</body>
+</html>

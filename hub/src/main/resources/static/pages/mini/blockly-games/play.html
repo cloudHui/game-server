@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>少儿编程闯关 · Blockly Games</title>
+    <script src="../../../shared/app-base.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <style>
+        :root { --mc-head-bg: linear-gradient(135deg, #2563eb, #4f46e5); }
+        body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        .frame { flex: 1; width: 100%; border: none; background: #fff; }
+    </style>
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🤖 Blockly 少儿编程闯关</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnHome">关卡首页</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回小游戏</a>
+    </div>
+</header>
+<iframe class="frame" id="bgFrame" src="index.html" title="Blockly Games 简体中文版"></iframe>
+<script>
+    document.getElementById('backLink').href = appUrl('/pages/mini/index.html');
+    document.getElementById('btnHome').addEventListener('click', function () {
+        document.getElementById('bgFrame').src = 'index.html';
+    });
+</script>
+</body>
+</html>

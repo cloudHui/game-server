@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>盖楼大师 · Tower Bloxx</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🏗️ 盖楼大师</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnRestart">重开</button>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span>层数：<strong id="floorNum">0</strong></span>
+        <span>得分：<strong id="scoreNum">0</strong></span>
+        <span>最高：<strong id="bestNum">0</strong></span>
+        <span>生命：<strong id="lifeText">❤️❤️❤️</strong></span>
+    </div>
+    <div class="stage-box">
+        <canvas id="canvas" width="380" height="540"></canvas>
+        <div class="mc-modal" id="overModal" hidden>
+            <div class="mc-modal-box">
+                <h2 style="margin-bottom:8px;">🏗️ 盖楼完成</h2>
+                <p id="overDesc" style="margin-bottom:14px;color:#475569;"></p>
+                <button type="button" class="mc-primary" id="btnAgain">再来一局</button>
+            </div>
+        </div>
+    </div>
+    <p class="mc-tip">点击画面或按空格释放吊钩楼层，精准对齐可触发连击加分！</p>
+</main>
+<script src="tower-draw.js"></script>
+<script src="tower-game.js"></script>
+</body>
+</html>

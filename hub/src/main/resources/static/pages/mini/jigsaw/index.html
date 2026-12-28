@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>家庭照片拼图</title>
+    <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../shared/mini-celebrate.css">
+    <script src="../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🧩 家庭照片拼图</h1>
+    <div class="mc-bar-right">
+        <select class="mc-select" id="gridSelect" aria-label="拼图难度">
+            <option value="3" selected>3×3 轻松</option>
+            <option value="4">4×4 标准</option>
+            <option value="5">5×5 进阶</option>
+            <option value="6">6×6 挑战</option>
+        </select>
+        <a class="mc-btn" id="backLink" href="../index.html">返回</a>
+    </div>
+</header>
+
+<main class="mc-wrap">
+    <div class="mc-hud">
+        <span>步数：<strong id="stepNum">0</strong></span>
+        <span>用时：<strong id="timeText">00:00</strong></span>
+        <button type="button" class="mc-soft" id="btnPreview">👀 看原图</button>
+        <button type="button" class="mc-soft" id="btnShuffle">🔀 打乱</button>
+    </div>
+
+    <div class="source-bar mc-card">
+        <div class="mc-row">
+            <select class="mc-soft" id="artSelect" aria-label="选择内置图画">
+                <option value="space">🚀 太空探险</option>
+                <option value="ocean">🐠 海底世界</option>
+                <option value="garden">🌸 春日花园</option>
+                <option value="castle">🏰 彩虹城堡</option>
+                <option value="fruit">🍉 夏日水果</option>
+                <option value="balloon">🎈 热气球谷</option>
+            </select>
+            <button type="button" class="mc-soft" id="btnAlbum">🖼️ 从家庭相册选图</button>
+            <label class="mc-soft file-lbl">📁 本地图片<input type="file" id="filePick" accept="image/*" hidden></label>
+        </div>
+        <div class="album-strip" id="albumStrip" hidden></div>
+    </div>
+
+    <div class="puzzle-box" id="puzzleBox">
+        <div class="puzzle-grid" id="puzzleGrid"></div>
+        <img class="preview-img" id="previewImg" alt="原图预览" hidden>
+    </div>
+
+    <p class="mc-tip" id="statusTip">点击任意两块互换位置，拼回完整图片！</p>
+</main>
+
+<script src="jigsaw-art.js"></script>
+<script src="jigsaw-photo.js"></script>
+<script src="jigsaw-game.js"></script>
+</body>
+</html>

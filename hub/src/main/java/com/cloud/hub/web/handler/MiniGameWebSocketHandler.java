@@ -1,12 +1,13 @@
 package com.cloud.hub.web.handler;
 
 import java.io.IOException;
-import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,21 +19,25 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import com.cloud.hub.web.minigame.MiniGameEngine;
 import com.cloud.hub.web.minigame.MiniRoom;
+import com.cloud.hub.web.minigame.chess.ChessEngine;
+import com.cloud.hub.web.minigame.connect4.Connect4Engine;
+import com.cloud.hub.web.minigame.gomoku.GomokuEngine;
+import com.cloud.hub.web.minigame.intlchess.IntlChessEngine;
+import com.cloud.hub.web.minigame.reversi.ReversiEngine;
 import com.cloud.hub.web.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import game.minigame.ai.ChessAi;
+import game.minigame.ai.Connect4Ai;
+import game.minigame.ai.GomokuAi;
+import game.minigame.ai.IntlChessAi;
+import game.minigame.ai.ReversiAi;
+import game.minigame.connect4.Connect4Board;
+import game.minigame.gomoku.GomokuBoard;
+import game.minigame.reversi.ReversiBoard;
 import utils.match.EloRatingCalculator;
 import utils.match.MatchResult;
 import utils.match.MatchmakingQueue;
-
-import game.minigame.ai.ChessAi;
-import game.minigame.ai.GomokuAi;
-import com.cloud.hub.web.minigame.chess.ChessEngine;
-import game.minigame.gomoku.GomokuBoard;
-import com.cloud.hub.web.minigame.gomoku.GomokuEngine;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 休闲小游戏 WebSocket 处理器：五子棋 / 象棋匹配与实时对战。
@@ -55,10 +60,8 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     private final Map<String, String> sessionRoom = new ConcurrentHashMap<>();
 
     private final Object queueLock = new Object();
-    /** 五子棋天梯自适应撮合队列 */
-    private final MatchmakingQueue<QueueEntry> gomokuMatchQueue = new MatchmakingQueue<>(80, 15, 450);
-    /** 象棋天梯自适应撮合队列 */
-    private final MatchmakingQueue<QueueEntry> chessMatchQueue = new MatchmakingQueue<>(80, 15, 450);
+    /** 各棋类通用天梯撮合队列映射 <棋类枚举, 匹配队列> */
+    private final Map<MiniRoom.GameType, MatchmakingQueue<QueueEntry>> matchQueues = new EnumMap<>(MiniRoom.GameType.class);
     /** 玩家天梯积分本地状态缓存 <玩家UserId, 当前ELO积分> */
     private final Map<Integer, Integer> userEloRatings = new ConcurrentHashMap<>();
 
@@ -76,6 +79,9 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
      */
     public MiniGameWebSocketHandler(UserService userService) {
         this.userService = userService;
+        for (MiniRoom.GameType type : MiniRoom.GameType.values()) {
+            matchQueues.put(type, new MatchmakingQueue<>(80, 15, 450));
+        }
         actionHandlers.put("auth", this::handleAuth);
         actionHandlers.put("match", this::handleMatch);
         actionHandlers.put("cancelMatch", (s, seq, d) -> handleCancelMatch(s, seq));
@@ -200,14 +206,15 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     }
 
     private MiniRoom.GameType resolveGameType(Object gameObj) {
-        String game = gameObj == null ? "" : String.valueOf(gameObj);
-        if ("gomoku".equalsIgnoreCase(game)) {
-            return MiniRoom.GameType.GOMOKU;
+        String game = gameObj == null ? "" : String.valueOf(gameObj).toLowerCase();
+        switch (game) {
+            case "gomoku": return MiniRoom.GameType.GOMOKU;
+            case "chess": return MiniRoom.GameType.CHESS;
+            case "reversi": return MiniRoom.GameType.REVERSI;
+            case "connect4": return MiniRoom.GameType.CONNECT4;
+            case "intlchess": return MiniRoom.GameType.INTL_CHESS;
+            default: return null;
         }
-        if ("chess".equalsIgnoreCase(game)) {
-            return MiniRoom.GameType.CHESS;
-        }
-        return null;
     }
 
     /**
@@ -216,7 +223,7 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     private MiniRoom tryMatchInQueue(String sid, UserService.UserInfo user, MiniRoom.GameType type) {
         synchronized (queueLock) {
             leaveQueueLocked(sid);
-            MatchmakingQueue<QueueEntry> queue = type == MiniRoom.GameType.GOMOKU ? gomokuMatchQueue : chessMatchQueue;
+            MatchmakingQueue<QueueEntry> queue = matchQueues.get(type);
             int rating = userEloRatings.getOrDefault(user.getUserId(), EloRatingCalculator.DEFAULT_INITIAL_RATING);
             long now = System.currentTimeMillis();
 
@@ -331,14 +338,31 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
             ChessEngine chess = (ChessEngine) room.getEngine();
             int[] best = ChessAi.bestMove(chess.getBoard(), false);
             if (best == null) return null;
-            Map<String, Object> d = new HashMap<>();
-            d.put("fr", best[0]);
-            d.put("fc", best[1]);
-            d.put("tr", best[2]);
-            d.put("tc", best[3]);
-            return d;
+            return move4Map(best);
+        } else if (room.getGameType() == MiniRoom.GameType.REVERSI) {
+            ReversiEngine rev = (ReversiEngine) room.getEngine();
+            int[] best = ReversiAi.bestMove(rev.getBoard().snapshot(), ReversiBoard.WHITE);
+            if (best == null) return null;
+            return mapOf("x", best[0], "y", best[1]);
+        } else if (room.getGameType() == MiniRoom.GameType.CONNECT4) {
+            Connect4Engine c4 = (Connect4Engine) room.getEngine();
+            int col = Connect4Ai.bestCol(c4.getBoard().snapshot(), Connect4Board.YELLOW);
+            return col < 0 ? null : mapOf("col", col);
+        } else if (room.getGameType() == MiniRoom.GameType.INTL_CHESS) {
+            IntlChessEngine ic = (IntlChessEngine) room.getEngine();
+            int[] best = IntlChessAi.bestMove(ic.getBoard(), false);
+            return best == null ? null : move4Map(best);
         }
         return null;
+    }
+
+    private static Map<String, Object> move4Map(int[] best) {
+        Map<String, Object> d = new HashMap<>();
+        d.put("fr", best[0]);
+        d.put("fc", best[1]);
+        d.put("tr", best[2]);
+        d.put("tc", best[3]);
+        return d;
     }
 
     /**
@@ -403,9 +427,11 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     private void finishRoom(MiniRoom room, Map<String, Object> result) {
         room.getReplayTape().finish();
 
-        // 基于标准 ELO 胜率模型与动态 K 因子结算双方新天梯积分
-        String winner = (String) result.get("winner");
-        double scoreA = "draw".equalsIgnoreCase(winner) ? 0.5 : "A".equalsIgnoreCase(winner) ? 1.0 : 0.0;
+        // 基于标准 ELO 胜率模型与动态 K 因子结算双方新天梯积分（兼容整型与字符串 winner 标识）
+        Object rawWinner = result.get("winner");
+        String winner = rawWinner == null ? "" : String.valueOf(rawWinner);
+        double scoreA = ("draw".equalsIgnoreCase(winner) || "0".equals(winner)) ? 0.5
+                : ("A".equalsIgnoreCase(winner) || "1".equals(winner) || room.getEngine().sideAName().equalsIgnoreCase(winner)) ? 1.0 : 0.0;
         double scoreB = 1.0 - scoreA;
         int newRatingA = EloRatingCalculator.calculateNewRating(room.getPlayerARating(), room.getPlayerBRating(), scoreA, 15);
         int newRatingB = EloRatingCalculator.calculateNewRating(room.getPlayerBRating(), room.getPlayerARating(), scoreB, 15);
@@ -483,8 +509,9 @@ public class MiniGameWebSocketHandler extends TextWebSocketHandler {
     private void leaveQueueLocked(String sid) {
         int userId = userIdOfSession(sid);
         if (userId > 0) {
-            gomokuMatchQueue.cancel(userId);
-            chessMatchQueue.cancel(userId);
+            for (MatchmakingQueue<QueueEntry> q : matchQueues.values()) {
+                q.cancel(userId);
+            }
         }
     }
 
