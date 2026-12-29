@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小学英语馆 · 词汇与听拼</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/lab.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>📘 小学英语馆</h1>
+    <div class="mc-bar-right">
+        <select class="mc-select" id="enTheme" aria-label="选择PEP教材年级"></select>
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="flash">🃏 词汇闪卡</button>
+        <button type="button" class="mc-tab" data-tab="spell">🧩 字母拼单词</button>
+        <button type="button" class="mc-tab" data-tab="quiz">🎯 听音选释义</button>
+    </div>
+
+    <section class="mc-card" data-panel="flash" id="enFlash"></section>
+
+    <section class="mc-card" data-panel="spell" hidden>
+        <div class="qz-prompt" id="spPrompt"></div>
+        <div class="slot-row mb-sm" id="spSlots"></div>
+        <div class="lk-msg mb-sm" id="spMsg"></div>
+        <div class="mc-row mb-sm" id="spPool"></div>
+        <div class="mc-row">
+            <button type="button" class="lk-speak" id="spSpeak">🔊 听发音</button>
+            <button type="button" class="mc-soft" id="spReset">🧹 重写</button>
+            <button type="button" class="mc-primary" id="spSkip">换一词</button>
+        </div>
+    </section>
+
+    <section class="mc-card" data-panel="quiz" id="enQuiz" hidden></section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="english.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+/* ==========================================================================
+ * 学习页通用布局与基础控件（提示条、语音按钮、双栏容器、间距辅助类）
+ * ========================================================================== */
+
+/* 通用答题/操作状态反馈提示条 */
+.lk-msg {
+    min-height: 28px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: #334155;
+}
+.lk-msg.ok { color: #16a34a; }
+.lk-msg.warn { color: #ea580c; }
+
+/* 醒目圆角语音朗读按钮 */
+.lk-speak {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 99px;
+    background: #fef3c7;
+    color: #b45309;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.lk-speak:active { transform: scale(.96); }
+
+/* 宽屏自适应双栏容器：手机端单列堆叠，电脑宽屏左右并排 */
+.lk-split {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    align-items: start;
+}
+@media (min-width: 900px) {
+    .lk-split { grid-template-columns: 1.15fr 1fr; }
+    .lk-split.even { grid-template-columns: 1fr 1fr; }
+}
+
+/* 通用轻量布局辅助类（替代 HTML 中的零散内联 style） */
+.lk-full { width: 100%; }
+.mb-sm { margin-bottom: 10px; }
+.mt-sm { margin-top: 10px; }
+.lk-col { display: flex; flex-direction: column; gap: 10px; }
+.lk-col.center { align-items: center; justify-content: center; text-align: center; }
+.lk-title-block { display: block; margin-bottom: 10px; }
+
+/* 通用单行文本输入框（用于 24 点表达式等） */
+.lk-input {
+    flex: 1;
+    max-width: 340px;
+    height: 40px;
+    padding: 0 12px;
+    border: 2px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 16px;
+}
+
+/* 弹窗宽版容器与小互动网格 */
+.lk-modal-wide { max-width: 540px; }
+.lk-sym-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; max-width: 310px; margin: 10px auto; }
+.lk-maze-grid { display: grid; gap: 6px; max-width: 420px; margin: 10px auto; }

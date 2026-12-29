@@ -66,7 +66,7 @@ public class AppConfig implements WebMvcConfigurer {
                 .excludePathPatterns("/", "/index.html", "/api/auth/**", "/api/login",
                         "/api/capabilities", "/api/learning/auth/**",
                         "/pages/api/capabilities", "/pages/api/auth/**",
-                        "/app-base.js", "/favicon.ico", "/css/**", "/js/**", "/img/**",
+                        "/app-base.js", "/favicon.ico", "/manifest.json", "/css/**", "/js/**", "/img/**",
                         "/shared/**", "/pages/learning/css/**", "/pages/learning/js/**",
                         "/ws/**", "/pages/ws/**");
     }

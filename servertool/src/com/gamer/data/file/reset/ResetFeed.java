@@ -9,117 +9,130 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** 读取固定来源的 Antigravity 公告，统一显示北京时间。 */
+/** 读取 WhenReset 全量公告归档，按来源校验并统一格式化为北京时间。 */
 final class ResetFeed {
-    /** 第三方公告归档地址，不接收外部传入的请求目标。 */
-    private static final String SOURCE = "https://www.whenreset.fyi/api/resets?provider=gemini";
-    /** 与工程现有依赖共用的 JSON 解析器，仅读取树节点。 */
+    /** 固定全量归档地址，单次拉取覆盖全部来源。 */
+    private static final String API = "https://www.whenreset.fyi/api/resets";
+    /** 单次响应大小上限（2 MB）。 */
+    private static final int MAX_BYTES = 2 * 1024 * 1024;
+    /** 东八区时区。 */
+    private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
+    /** 共用 JSON 解析器。 */
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** 北京时间格式。 */
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        .withZone(ZoneId.of("Asia/Shanghai"));
+    /** 日志用完整时间格式。 */
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZONE);
+    /** 状态栏用紧凑时间格式。 */
+    private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss").withZone(ZONE);
 
     private ResetFeed() {}
 
-    /** 获取并验证公告快照。 */
+    /** 拉取全量快照并校验顶层结构。 */
     static JsonNode load() throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(SOURCE).openConnection();
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(8000);
-        connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ServerTool/1.0");
+        HttpURLConnection conn = (HttpURLConnection) new URL(API).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(10000);
+        conn.setInstanceFollowRedirects(false);
+        conn.setRequestProperty("Accept", "application/json");
+        conn.setRequestProperty("User-Agent", "ServerTool/1.0");
         try {
-            if (connection.getResponseCode() != 200) {
-                throw new IOException("公告接口 HTTP " + connection.getResponseCode());
+            if (conn.getResponseCode() != 200) {
+                throw new IOException("公告接口 HTTP " + conn.getResponseCode());
             }
-            JsonNode root = JSON.readTree(read(connection));
-            validate(root);
+            JsonNode root = JSON.readTree(read(conn));
+            if (root == null || !root.path("events").isArray() || !root.path("providers").isObject()) {
+                throw new IOException("公告接口格式变化，缺少 providers 或 events");
+            }
             return root;
         } finally {
-            connection.disconnect();
+            conn.disconnect();
         }
     }
 
-    /** 限制响应大小和持续读取时间，防止后台查询长期占用资源。 */
-    private static byte[] read(HttpURLConnection connection) throws IOException {
-        InputStream input = connection.getInputStream();
-        try {
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                if (output.size() + count > 1024 * 1024 || System.nanoTime() > deadline) {
+    /** 限制响应体积与耗时，防止后台读取长占资源。 */
+    private static byte[] read(HttpURLConnection conn) throws IOException {
+        try (InputStream in = conn.getInputStream()) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            long end = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                if (out.size() + n > MAX_BYTES || System.nanoTime() > end) {
                     throw new IOException("公告响应超过大小或时间限制");
                 }
-                output.write(buffer, 0, count);
+                out.write(buf, 0, n);
             }
-            return output.toByteArray();
-        } finally {
-            input.close();
+            return out.toByteArray();
         }
     }
 
-    private static void validate(JsonNode root) throws IOException {
-        if (root == null || !root.path("events").isArray()) {
-            throw new IOException("公告接口格式变化，缺少 events");
+    /** 校验单个来源状态并返回最新一条公告（无公告返回 null）。 */
+    static JsonNode latest(JsonNode feed, ResetSource src) throws IOException {
+        JsonNode p = feed.path("providers").path(src.key);
+        if (!p.isObject()) {
+            throw new IOException("缺少来源状态 " + src.key);
         }
-        JsonNode provider = root.path("providers").path("gemini");
-        Instant updated = date(provider, "lastSuccess");
-        long age = Duration.between(updated, Instant.now()).getSeconds();
-        if (!"ok".equals(provider.path("status").asText()) || age > 48 * 3600 || age < -300) {
-            throw new IOException("来源状态异常或超过 48 小时未更新，最近成功时间 " + time(updated));
+        Instant okAt = date(p, "lastSuccess");
+        long age = Duration.between(okAt, Instant.now()).getSeconds();
+        if (!"ok".equals(p.path("status").asText()) || age > 48 * 3600 || age < -300) {
+            throw new IOException("来源异常或超 48 小时未更新，最近成功 " + time(okAt));
         }
-        for (JsonNode event : root.path("events")) {
-            if (!"gemini".equals(event.path("provider").asText())) {
+
+        JsonNode best = null;
+        Instant bestAt = null;
+        for (JsonNode ev : feed.path("events")) {
+            if (!src.key.equals(ev.path("provider").asText())) {
                 continue;
             }
-            if (event.path("id").asText().isEmpty() || event.path("text").asText().isEmpty()) {
+            if (ev.path("id").asText().isEmpty() || ev.path("text").asText().isEmpty()) {
                 throw new IOException("公告缺少编号或正文");
             }
-            date(event, "date");
-        }
-    }
-
-    /** 按发布时间选取最新一条，兼容来源返回无序记录。 */
-    static JsonNode latest(JsonNode feed) throws IOException {
-        JsonNode latest = null;
-        for (JsonNode event : feed.path("events")) {
-            if (!"gemini".equals(event.path("provider").asText())) {
-                continue;
-            }
-            if (latest == null || date(event, "date").isAfter(date(latest, "date"))) {
-                latest = event;
+            Instant at = date(ev, "date");
+            if (best == null || at.isAfter(bestAt)) {
+                best = ev;
+                bestAt = at;
             }
         }
-        return latest;
+        return best;
     }
 
-    /** 解析带时区的源时间，拒绝猜测无时区日期。 */
-    static Instant date(JsonNode node, String field) throws IOException {
+    /** 解析带时区的源时间。 */
+    static Instant date(JsonNode node, String key) throws IOException {
         try {
-            return Instant.parse(node.path(field).asText());
-        } catch (RuntimeException error) {
-            throw new IOException("公告时间字段无效 " + field, error);
+            return Instant.parse(node.path(key).asText());
+        } catch (RuntimeException e) {
+            throw new IOException("公告时间无效 " + key, e);
         }
     }
 
-    /** 格式化北京时间。 */
-    static String time(Instant instant) {
-        return TIME.format(instant);
+    /** 计算基准时刻后的下一个北京整点。 */
+    static Instant nextHour(Instant base) {
+        return base.atZone(ZONE).truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant();
     }
 
-    /** 公告原文和链接只作为纯文本显示，不自动访问返回的 URL。 */
-    static String describe(JsonNode event) throws IOException {
-        return "公告发布时间（北京） " + time(date(event, "date"))
-            + "\n适用范围 " + event.path("scopeZh").asText("请查看原文")
-            + "\n归档状态 " + event.path("status").asText("未知")
-            + "\n" + event.path("text").asText()
-            + "\n原帖 " + event.path("url").asText();
+    /** 格式化完整北京时间。 */
+    static String time(Instant t) {
+        return TIME.format(t);
+    }
+
+    /** 格式化紧凑北京时间。 */
+    static String shortTime(Instant t) {
+        return SHORT.format(t);
+    }
+
+    /** 格式化单条公告纯文本，不自动访问原帖链接。 */
+    static String text(ResetSource src, JsonNode ev) throws IOException {
+        String author = ev.path("author").asText("");
+        String head = author.isEmpty() ? "平台 " + src.name : "平台 " + src.name + "（@" + author + "）";
+        return head
+            + "\n公告发布时间（北京） " + time(date(ev, "date"))
+            + "\n适用范围 " + ev.path("scopeZh").asText("请查看原文")
+            + "\n归档状态 " + ev.path("status").asText("未知")
+            + "\n" + ev.path("text").asText()
+            + "\n原帖 " + ev.path("url").asText();
     }
 }

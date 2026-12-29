@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>初中理化生史地互动馆</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/lab.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>⚗️ 初中理化生史地互动馆</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="chem">⚗️ 化学周期表与配平</button>
+        <button type="button" class="mc-tab" data-tab="phy">⚡ 物理公式实验</button>
+        <button type="button" class="mc-tab" data-tab="hist">🏺 历史时间轴</button>
+        <button type="button" class="mc-tab" data-tab="biogeo">🧬 生物与地理</button>
+    </div>
+
+    <section data-panel="chem" class="lk-full">
+        <div class="lk-split">
+            <div class="mc-card">
+                <div class="qz-head">
+                    <strong>⚗️ 完整元素周期表</strong>
+                    <select class="mc-soft" id="ptScope" aria-label="元素显示范围">
+                        <option value="common">中考重点 (46种)</option>
+                        <option value="all">完整 118 号全表</option>
+                    </select>
+                </div>
+                <div class="qz-prompt" id="ptInfo"></div>
+                <div class="pt-grid" id="ptGrid" style="max-height:360px;overflow-y:auto;"></div>
+            </div>
+            <div class="mc-card" id="chemQuiz"></div>
+        </div>
+    </section>
+
+    <section data-panel="phy" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card">
+                <strong class="lk-title-block">⚡ 欧姆定律实验（I = U / R）</strong>
+                <div class="qz-prompt" id="phyOhmOut"></div>
+                <div class="ctrl-line"><span>电压 U (V)：</span><input type="range" id="phyU" min="1" max="24" value="12"></div>
+                <div class="ctrl-line mt-sm"><span>电阻 R (Ω)：</span><input type="range" id="phyR" min="1" max="20" value="6"></div>
+            </div>
+            <div class="mc-card">
+                <strong class="lk-title-block">⚖️ 杠杆平衡实验（F₁L₁ = F₂L₂）</strong>
+                <div class="qz-prompt" id="levOut"></div>
+                <div class="ctrl-line"><span>动力 F₁ (N)：</span><input type="range" id="levF1" min="2" max="30" value="10"></div>
+                <div class="ctrl-line mt-sm mb-sm"><span>动力臂 L₁ (cm)：</span><input type="range" id="levL1" min="5" max="40" value="20"></div>
+                <div class="ctrl-line"><span>阻力臂 L₂ (cm)：</span><input type="range" id="levL2" min="5" max="40" value="10"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mc-card" data-panel="hist" hidden>
+        <div class="qz-head">
+            <strong>🏺 中外历史大事件时间轴排序 (44条)</strong>
+            <div class="mc-row">
+                <select class="mc-soft" id="histScope" aria-label="历史范围">
+                    <option value="all">全部历史</option>
+                    <option value="cn">中国历史 (30条)</option>
+                    <option value="world">世界历史 (14条)</option>
+                </select>
+                <button type="button" class="mc-primary" id="histNew">换一组事件</button>
+            </div>
+        </div>
+        <div class="slot-row mb-sm" id="histPicked"></div>
+        <div class="lk-msg mb-sm" id="histMsg"></div>
+        <div class="qz-opts" id="histPool"></div>
+    </section>
+
+    <section class="mc-card" data-panel="biogeo" id="bioGeoQuiz" hidden></section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="chem-lab.js"></script>
+<script src="physics-lab.js"></script>
+<script src="history-lab.js"></script>
+<script src="stem-hub.js"></script>
+</body>
+</html>

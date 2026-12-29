@@ -1,4 +1,5 @@
 /* 休闲小游戏通用基础样式：统一重置、顶栏、按钮、标签页、状态栏、弹窗（支持 mc-* 与简短语义类名） */
+@import url("mini-wide.css");
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body {
     font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;

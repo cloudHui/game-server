@@ -1,0 +1,71 @@
+/* ==========================================================================
+ * 卡片与通用互动组件样式入口
+ * 拆分引入：选择题组件 (quiz.css) + 闪卡组件 (flash.css) + 首页目录卡片与列表
+ * ========================================================================== */
+@import url("quiz.css");
+@import url("flash.css");
+
+/* 首页学习模块自适应卡片网格 */
+.lk-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+}
+
+/* 单个学习入口卡片 */
+.lk-item {
+    background: #fff;
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    text-decoration: none;
+    color: inherit;
+    border: 2px solid transparent;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, .07);
+    transition: transform .14s, border-color .14s, box-shadow .14s;
+}
+.lk-item:hover {
+    transform: translateY(-2px);
+    border-color: var(--mc-accent, #ec4899);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, .12);
+}
+.lk-item-top { display: flex; justify-content: space-between; align-items: center; }
+.lk-ico { font-size: 38px; line-height: 1; }
+.lk-tag {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: #f1f5f9;
+    color: #475569;
+}
+.lk-item h3 { font-size: 17px; color: #0f172a; }
+.lk-item p { font-size: 13px; color: #64748b; line-height: 1.45; }
+.lk-go {
+    display: inline-block;
+    text-align: center;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--mc-accent, #ec4899);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* 错题本与家庭资料柜弹窗列表 */
+.lk-list { display: flex; flex-direction: column; gap: 8px; max-height: 56vh; overflow-y: auto; text-align: left; }
+.lk-list-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 13.5px;
+}

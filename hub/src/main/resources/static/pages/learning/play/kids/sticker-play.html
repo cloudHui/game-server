@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>贴纸画 · 翻牌 · 迷宫 · 启蒙乐园</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/lab.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🎀 贴纸画 · 翻牌 · 迷宫</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="sticker">🎀 贴纸场景画</button>
+        <button type="button" class="mc-tab" data-tab="memory">🃏 萌宠翻牌</button>
+        <button type="button" class="mc-tab" data-tab="maze">🐰 小兔迷宫</button>
+    </div>
+
+    <section class="mc-card" data-panel="sticker">
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="stBg" aria-label="选择背景">
+                <option value="garden">🌷 春日花园</option>
+                <option value="castle">🏰 梦幻城堡</option>
+                <option value="ocean">🐬 海底世界</option>
+                <option value="space">🪐 魔法星空</option>
+            </select>
+            <button type="button" class="mc-soft" id="stUndo">↩️ 撤回</button>
+            <button type="button" class="mc-soft" id="stClear">🧹 清空</button>
+            <button type="button" class="mc-primary" id="stSave">💾 保存画作</button>
+        </div>
+        <canvas class="lk-canvas" id="stCanvas" width="700" height="400"></canvas>
+        <div class="mc-row mt-sm" id="stBar"></div>
+        <p class="mc-tip mt-sm">点下面贴纸再点画布即可摆上，按住贴纸可自由拖动位置！</p>
+    </section>
+
+    <section class="mc-card" data-panel="memory" hidden>
+        <div class="qz-head">
+            <strong>🃏 萌宠记忆翻牌</strong>
+            <button type="button" class="mc-primary" id="memNew">重新洗牌</button>
+        </div>
+        <div class="lk-msg" id="memMsg"></div>
+        <div class="qz-opts cols-4 mt-sm" id="memGrid"></div>
+    </section>
+
+    <section class="mc-card" data-panel="maze" hidden>
+        <div class="qz-head">
+            <strong>🐰 帮小兔找胡萝卜</strong>
+            <button type="button" class="mc-primary" id="mazeNew">换张新迷宫</button>
+        </div>
+        <div class="lk-msg" id="mazeMsg"></div>
+        <div id="mazeGrid" class="lk-maze-grid"></div>
+        <div class="mc-row">
+            <button type="button" class="mc-soft" data-md="-1,0">▲ 上</button>
+            <button type="button" class="mc-soft" data-md="0,-1">◀ 左</button>
+            <button type="button" class="mc-soft" data-md="1,0">▼ 下</button>
+            <button type="button" class="mc-soft" data-md="0,1">▶ 右</button>
+        </div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="sticker-canvas.js"></script>
+<script src="memory-match.js"></script>
+<script src="rabbit-maze.js"></script>
+<script src="sticker-play.js"></script>
+</body>
+</html>

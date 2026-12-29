@@ -1,730 +1,84 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <script src="../../shared/app-base.js"></script>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-    <meta name="theme-color" content="#7357e8">
-    <title>成长小课堂</title>
-    <link rel="stylesheet" href="css/app.css?v=20260730-2">
-    <link rel="stylesheet" href="css/features.css?v=20260826-2">
-    <link rel="stylesheet" href="css/viewport-fit.css?v=20260826-2">
-    <link rel="stylesheet" href="../../shared/theme.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2563eb">
+    <title>成长学习乐园 · 幼小初全学段</title>
+    <link rel="manifest" href="../../manifest.json">
+    <link rel="icon" type="image/svg+xml" href="../../shared/app-icon.svg">
+    <script src="../../shared/app-base.js"></script>
+    <script src="../../shared/mini-sound.js"></script>
+    <script src="../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="../../shared/mini-common.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/cards.css">
 </head>
-<body class="page-theme">
-<div id="app" v-cloak>
-    <div v-if="toast" class="toast">{{ toast }}</div>
-
-    <main v-if="!authRestoring && !student" class="welcome-page">
-        <section class="welcome-card">
-            <div class="brand-mark">学</div>
-            <p class="eyebrow">家庭学习工具</p>
-            <h1>欢迎来到成长小课堂</h1>
-            <p class="welcome-tip">{{ authMode==='register' ? '创建账号后开始学习' : '登录后继续今天的学习' }}</p>
-            <div class="auth-tabs">
-                <button type="button" :class="{active:authMode==='login'}" @click="authMode='login';error=''">登录
-                </button>
-                <button type="button" :class="{active:authMode==='register'}" @click="authMode='register';error=''">
-                    注册
-                </button>
-            </div>
-            <form v-if="authMode==='login'" @submit.prevent="enterStudent" class="name-form">
-                <input v-model.trim="nameInput" maxlength="20" autocomplete="username" placeholder="请输入用户名"
-                       aria-label="用户名">
-                <input v-model="passwordInput" type="password" maxlength="64" autocomplete="current-password"
-                       placeholder="请输入密码" aria-label="密码">
-                <button class="primary big" :disabled="loading">{{ loading ? '正在登录…' : '登录' }}</button>
-            </form>
-            <form v-else @submit.prevent="registerStudent" class="name-form">
-                <input v-model.trim="nameInput" maxlength="20" autocomplete="username" placeholder="用户名"
-                       aria-label="用户名">
-                <input v-model.trim="displayName" maxlength="20" autocomplete="nickname" placeholder="显示姓名（可选）"
-                       aria-label="显示姓名">
-                <input v-model="passwordInput" type="password" maxlength="64" autocomplete="new-password"
-                       placeholder="设置密码（至少6位）" aria-label="密码">
-                <input v-model="confirmPassword" type="password" maxlength="64" autocomplete="new-password"
-                       placeholder="确认密码" aria-label="确认密码">
-                <input v-if="!regOptions.openRegister || inviteToken" v-model.trim="inviteToken" maxlength="64"
-                       placeholder="邀请码（分享链接会自动填入）" aria-label="邀请码">
-                <button class="primary big" :disabled="loading || (!regOptions.openRegister && !inviteToken)">{{ loading
-                    ? '正在注册…' : '注册并进入' }}
-                </button>
-            </form>
-            <p class="login-note" v-if="authMode==='register'">{{ regOptions.openRegister ? '可自助注册；也可用管理员分享的邀请链接注册。'
-                : '当前仅支持邀请链接注册，请使用分享给你的链接。' }}</p>
-            <p class="login-note" v-else>未登录无法使用学习功能；10分钟无操作将自动退出。</p>
-            <p v-if="error" class="error-text">{{ error }}</p>
-        </section>
-    </main>
-
-    <div v-if="student" class="shell">
-        <header class="topbar">
-            <button class="icon-button back-button" @click="goBack" :aria-label="view === 'home' ? '返回大厅' : '返回上一页'">
-                <span>←</span><small>{{ view === 'home' ? '大厅' : '返回' }}</small>
-            </button>
-            <div class="brand-small" @click="goHome"><span>学</span><b>成长小课堂</b></div>
-            <span v-if="view !== 'home'" class="topbar-page">{{ pageName() }}</span>
-            <div class="student-menu">
-                <span class="avatar">{{ student.name.slice(0, 1) }}</span>
-                <b>{{ student.name }}</b>
-                <button v-if="student.role==='ADMIN'" @click="openAdmin">管理后台</button>
-                <button @click="showPassword=true">修改密码</button>
-                <button @click="leaveStudent">切换</button>
-            </div>
-        </header>
-
-        <main class="content">
-            <section v-if="view === 'home'" class="home-page">
-                <div class="hero">
-                    <div><p class="eyebrow">{{ greeting }}</p>
-                        <h1>{{ student.name }}，今天想学什么？</h1>
-                        <p>每天进步一点点，就是很棒的成长。</p></div>
-                    <div class="hero-star">★</div>
-                </div>
-                <div class="stats-grid four home-stats">
-                    <div><span>今日完成量</span><strong>{{ dashboard.completed || 0 }}</strong><small>题 / 字</small></div>
-                    <div><span>今日正确率</span><strong>{{ dashboard.accuracy || 0 }}%</strong><small>继续加油</small></div>
-                    <div><span>待复习错题</span><strong>{{ dashboard.pendingMistakes || 0 }}</strong><small>条</small></div>
-                    <div><span>连续学习</span><strong>{{ dashboard.streakDays || 0 }}</strong><small>天</small></div>
-                </div>
-                <div class="home-module-grid">
-                    <section class="home-module">
-                        <div class="section-heading">
-                            <div><p class="eyebrow">学习天地</p><h2>选择学习专区</h2></div>
-                            <span>按学科进入</span>
-                        </div>
-                        <div class="home-link-list">
-                            <learning-module-link v-for="item in visibleHomeLearningModules" :key="item.id" :item="item"
-                                                  @open="openHomeModule(item)"></learning-module-link>
-                        </div>
-                    </section>
-                    <section class="home-module home-management-module">
-                        <div class="section-heading">
-                            <div><p class="eyebrow">学习管理</p><h2>复习与成长</h2></div>
-                            <span>按需要使用</span>
-                        </div>
-                        <div class="home-link-list">
-                            <learning-module-link v-for="item in visibleHomeManagementModules" :key="item.id" :item="item"
-                                                  @open="openHomeModule(item)"></learning-module-link>
-                        </div>
-                        <div class="home-guidance">
-                            <b>今日建议</b>
-                            <p v-if="dashboard.pendingMistakes">先复习 {{ dashboard.pendingMistakes }} 条待复习错题，再开始新练习。</p>
-                            <p v-else>先完成一组短练习，系统会记录今天的学习进度。</p>
-                        </div>
-                    </section>
-                </div>
-            </section>
-
-            <section v-else-if="view === 'chinese'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">语文区</p>
-                        <h1>识字小课堂</h1></div>
-                    <div class="segmented">
-                        <button :class="{active: chineseMode==='learn'}" @click="setChineseMode('learn')">认字</button>
-                        <button :class="{active: chineseMode==='dictation'}" @click="setChineseMode('dictation')">听写
-                        </button>
-                    </div>
-                </div>
-
-                <div v-if="chineseMode === 'learn'" class="learning-layout">
-                    <div class="lesson-board">
-                        <div class="section-heading"><div><p class="eyebrow">{{ selectedStage }}</p><h2>认识汉字</h2></div><span>点卡片打开详情</span></div>
-                        <div class="word-list">
-                            <button v-for="(word,index) in visibleWords" :key="word.id" type="button"
-                                    :class="{active:selectedWord && selectedWord.id===word.id}" @click="openPagedDetail('word', index)">
-                                <span>{{ word.character }}</span><small>{{ word.pinyin }}</small>
-                            </button>
-                        </div>
-                        <p v-if="!words.length" class="empty-inline">当前阶段暂无汉字。</p>
-                        <learning-pager :page="chinesePage" :page-count="chinesePageCount" :total="words.length"
-                                        @change="changeChinesePage"></learning-pager>
-                    </div>
-                </div>
-
-                <div v-else class="dictation-card">
-                    <div v-if="!dictationWord" class="empty-state"><span>🎧</span>
-                        <h2>准备好听写了吗？</h2>
-                        <p>系统会读出一个汉字，请在田字格中写下来。</p>
-                        <button class="primary big" @click="startDictation">开始听写</button>
-                    </div>
-                    <template v-else>
-                        <div class="dictation-top"><span>听一听，写一写</span>
-                            <button class="sound-button" @click="speak(dictationWord.character)">🔊 再听一次</button>
-                        </div>
-                        <div class="canvas-wrap dictation">
-                            <canvas ref="writingCanvas" width="520" height="520"></canvas>
-                        </div>
-                        <div v-if="dictationRevealed" class="dictation-answer">正确答案：<b>{{ dictationWord.character
-                            }}</b> <span>{{ dictationWord.pinyin }}</span></div>
-                        <div class="answer-actions" v-if="!dictationRevealed">
-                            <button @click="clearCanvas">清除</button>
-                            <button class="primary" @click="dictationRevealed=true">查看答案</button>
-                        </div>
-                        <div class="answer-actions" v-else>
-                            <button class="success" @click="finishDictation(true)">写对了</button>
-                            <button class="warning" @click="finishDictation(false)">写错了</button>
-                        </div>
-                    </template>
-                </div>
-            </section>
-
-            <section v-else-if="view === 'math'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">数学区</p>
-                        <h1>算术练习</h1></div>
-                </div>
-                <div v-if="!mathQuestions.length || mathFinished" class="setup-card">
-                    <span class="setup-icon">🧮</span>
-                    <h2>{{ mathFinished ? '练习完成！' : '选择今天的练习' }}</h2>
-                    <div v-if="mathFinished" class="result-circle"><strong>{{ mathCorrect }}</strong><small>/ {{
-                        mathQuestions.length }} 题正确</small></div>
-                    <div class="math-options">
-                        <label>数字范围<select v-model.number="mathConfig.max">
-                            <option :value="10">10以内</option>
-                            <option :value="20">20以内</option>
-                            <option :value="50">50以内</option>
-                            <option :value="100">100以内</option>
-                        </select></label>
-                        <label>题目类型<select v-model="mathConfig.operation">
-                            <option value="mixed">加减混合</option>
-                            <option value="add">只练加法</option>
-                            <option value="sub">只练减法</option>
-                        </select></label>
-                        <label>题目数量<select v-model.number="mathConfig.count">
-                            <option :value="5">5题</option>
-                            <option :value="10">10题</option>
-                            <option :value="20">20题</option>
-                        </select></label>
-                    </div>
-                    <button class="primary big" @click="startMath">{{ mathFinished ? '再练一次' : '开始答题' }}</button>
-                    <button class="olympiad-entry" @click="openView('olympiad')">
-                        <span>💡</span><b>奥数思维训练</b><small>专题讲解 · 分层提示 · 变式练习</small></button>
-                </div>
-                <div v-else class="quiz-card">
-                    <div class="quiz-progress"><span>第 {{ mathIndex + 1 }} / {{ mathQuestions.length }} 题</span>
-                        <div><i :style="{width: ((mathIndex+1)/mathQuestions.length*100)+'%'}"></i></div>
-                        <b>答对 {{ mathCorrect }} 题</b></div>
-                    <div class="math-question">{{ currentMath.left }} <em>{{ currentMath.operator }}</em> {{
-                        currentMath.right }} <em>=</em></div>
-                    <form @submit.prevent="submitMath" class="math-answer"><input ref="mathInput" v-model="mathAnswer"
-                                                                                  type="number" inputmode="numeric"
-                                                                                  autocomplete="off" placeholder="?"
-                                                                                  aria-label="答案">
-                        <button class="primary">确定</button>
-                    </form>
-                    <p v-if="mathFeedback" :class="['feedback', mathFeedback.correct?'right':'wrong']">{{
-                        mathFeedback.text }}</p>
-                    <button v-if="mathFeedback" class="primary next-action" :disabled="mathSaving" @click="nextMath">
-                        {{ mathSaving ? '保存中…' : (mathIndex === mathQuestions.length - 1 ? '完成并保存' : '下一题') }}
-                    </button>
-                </div>
-            </section>
-
-            <section v-else-if="view === 'olympiad'" class="page-section olympiad-page">
-                <div class="page-heading">
-                    <div><p class="eyebrow">数学思维</p>
-                        <h1>{{ olympiadTopic ? olympiadTopic.name : '奥数专题训练' }}</h1></div>
-                </div>
-                <template v-if="!olympiadTopic">
-                    <div class="olympiad-intro">
-                        <div><span>💡</span>
-                            <h2>先理解方法，再挑战变式</h2>
-                            <p>每次5题，遇到困难可以逐层查看提示；错题会自动进入现有错题库。</p></div>
-                    </div>
-                    <div class="olympiad-topics">
-                        <button v-for="topic in olympiadTopics" :key="topic.id" @click="selectOlympiadTopic(topic)">
-                            <i>{{ topic.icon }}</i><span><b>{{ topic.name }}</b><small>{{ topic.desc }}</small><em>{{ topic.method }}</em></span>
-                        </button>
-                    </div>
-                </template>
-                <template v-else-if="!olympiadQuestions.length">
-                    <article class="olympiad-setup card">
-                        <span class="topic-icon">{{ olympiadTopic.icon }}</span>
-                        <h2>{{ olympiadFinished ? '训练完成！' : olympiadTopic.name }}</h2>
-                        <div v-if="olympiadFinished" class="result-circle"><strong>{{ olympiadCorrect }}</strong><small>/
-                            5 题正确</small></div>
-                        <p>{{ olympiadFinished ? `本次使用了 ${olympiadHintsUsed} 次提示，记录和错题已经保存。` :
-                            olympiadTopic.desc }}</p>
-                        <div class="method-card"><b>本专题核心方法</b><span>{{ olympiadTopic.method }}</span></div>
-                        <label>训练难度
-                            <select v-model.number="olympiadLevel">
-                                <option :value="1">入门</option>
-                                <option :value="2">基础</option>
-                                <option :value="3">提高</option>
-                            </select>
-                        </label>
-                        <button class="primary big" @click="startOlympiad">{{ olympiadFinished ? '再练一次' : '开始5题训练'
-                            }}
-                        </button>
-                    </article>
-                </template>
-                <article v-else class="olympiad-quiz card">
-                    <div class="quiz-progress"><span>第 {{ olympiadIndex+1 }} / {{ olympiadQuestions.length }} 题</span>
-                        <div><i :style="{width:olympiadProgress+'%'}"></i></div>
-                        <b>答对 {{ olympiadCorrect }} 题</b></div>
-                    <div class="question-tags"><span>{{ olympiadTopic.name }}</span><span
-                            v-if="currentOlympiad.variant">变式题</span></div>
-                    <h2>{{ currentOlympiad.prompt }}</h2>
-                    <form class="olympiad-answer" @submit.prevent="submitOlympiad">
-                        <input ref="olympiadInput" v-model="olympiadAnswer" type="number" inputmode="numeric"
-                               autocomplete="off" :disabled="!!olympiadResult" aria-label="答案">
-                        <span>{{ currentOlympiad.unit }}</span>
-                        <button class="primary" :disabled="!!olympiadResult">提交答案</button>
-                    </form>
-                    <div class="hint-panel">
-                        <button v-if="!olympiadResult" @click="showOlympiadHint">💭 {{ olympiadHintIndex ? '再给一点提示'
-                            : '我需要提示' }}
-                        </button>
-                        <ol v-if="olympiadHintIndex">
-                            <li v-for="(hint,index) in currentOlympiad.hints.slice(0,olympiadHintIndex)" :key="index">{{
-                                hint }}
-                            </li>
-                        </ol>
-                    </div>
-                    <div v-if="olympiadResult" :class="['olympiad-result',olympiadResult.correct?'right':'wrong']">
-                        <h3>{{ olympiadResult.text }}</h3>
-                        <p><b>解题方法：</b>{{ currentOlympiad.method }}</p>
-                        <p>{{ currentOlympiad.explanation }}</p>
-                        <button class="primary" :disabled="olympiadSaving" @click="nextOlympiad">{{
-                            olympiadIndex===olympiadQuestions.length-1 ? '完成并保存' : '下一题' }}
-                        </button>
-                    </div>
-                </article>
-            </section>
-
-            <section v-else-if="view === 'mistakes'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">学习管理</p>
-                        <h1>分科错题库</h1></div>
-                    <select v-model="mistakeSubject" @change="loadMistakes">
-                        <option value="">全部科目</option>
-                        <option>语文</option>
-                        <option>数学</option>
-                        <option>英语</option>
-                        <option>历史</option>
-                        <option>化学</option>
-                    </select></div>
-                <div v-if="!mistakeList.length" class="empty-state card"><span>🎉</span>
-                    <h2>暂时没有错题</h2>
-                    <p>认真学习的你真棒！</p></div>
-                <div v-else class="mistake-list">
-                    <article v-for="(item,index) in visibleMistakes" :key="item.id">
-                        <button type="button" class="list-card-trigger" @click="openPagedDetail('mistake', index)">
-                            <span class="list-card-top"><b>{{ item.subject }} · {{ item.module }}</b><em :class="statusClass(item.status)">{{ item.status }}</em></span>
-                            <strong>{{ item.question }}</strong>
-                            <small>错误 {{ item.errorCount }} 次 · 已复习 {{ item.reviewCount }} 次</small>
-                            <span class="list-card-link">打开详情 →</span>
-                        </button>
-                    </article>
-                </div>
-                <learning-pager :page="mistakePage" :page-count="mistakePageCount" :total="mistakeList.length"
-                                @change="changeMistakePage"></learning-pager>
-            </section>
-
-            <section v-else-if="view === 'records'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">学习管理</p>
-                        <h1>学习记录</h1></div>
-                </div>
-                <div v-if="!recordList.length" class="empty-state card"><span>📊</span>
-                    <h2>还没有学习记录</h2>
-                    <p>完成一次识字或算术练习后，这里会留下成长足迹。</p></div>
-                <div v-else class="record-list">
-                    <article v-for="(item,index) in visibleRecords" :key="item.id">
-                        <time>{{ formatDate(item.createdAt) }}</time>
-                        <span class="record-icon">{{ item.subject==='数学'?'🧮':'📖' }}</span>
-                        <button type="button" class="record-trigger" @click="openPagedDetail('record', index)">
-                            <div><h3>{{ item.subject }} · {{ item.module }}</h3>
-                                <p>{{ item.stage }} · 完成 {{ item.total }} 项 · 正确 {{ item.correct }} 项</p></div>
-                            <small>查看详情 →</small>
-                        </button>
-                        <b v-if="item.total">{{ Math.round(item.correct/item.total*100) }}%</b></article>
-                </div>
-                <learning-pager :page="recordPage" :page-count="recordPageCount" :total="recordList.length"
-                                @change="changeRecordPage"></learning-pager>
-            </section>
-
-            <section v-else-if="view === 'stats'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">个人数据</p>
-                        <h1>学习统计</h1><p class="muted">按页签查看，不把所有指标堆在一屏。</p></div>
-                    <div class="page-heading-actions">
-                        <learning-tabs class="stats-tabs" :items="statsTabs" :active="statsTab"
-                                       @change="statsTab=$event" aria-label="统计模块"></learning-tabs>
-                        <button @click="loadStats">刷新</button>
-                    </div>
-                </div>
-                <div class="stats-page">
-                    <template v-if="statsTab==='overview'">
-                        <div class="stats-grid four">
-                            <div v-for="card in statsOverviewCards" :key="card.id"><span>{{ card.label }}</span><strong>{{ card.value }}</strong><small>{{ card.note }}</small></div>
-                        </div>
-                        <article class="stats-panel-wide"><div class="stats-card-heading"><div><h2>最近 7 天趋势</h2><p>每天完成的题目和汉字数量</p></div><span>学习节奏</span></div>
-                            <div class="trend-bars">
-                                <div v-for="day in statsData.trends7||[]"><span>{{ day.date.slice(5) }}</span><i :style="{height: Math.max(4,day.completed*4)+'px'}"></i><b>{{ day.completed }}</b></div>
-                            </div>
-                        </article>
-                        <article class="stats-insight"><b>怎么看今天的数据</b><p>完成量反映练习次数，正确率反映当前掌握程度；如果待复习错题增加，优先进入“复习进度”页处理。</p></article>
-                    </template>
-                    <div v-else-if="statsTab==='subjects'" class="stats-panels stats-detail-grid stats-subject-grid">
-                        <article v-for="card in statsSubjectCards" :key="card.id"><div class="stats-card-heading"><div><h2>{{ card.title }}</h2><p>{{ card.subtitle }}</p></div><span>{{ card.badge }}</span></div>
-                            <p v-for="item in card.items" :key="item.label"><span>{{ item.label }}</span> <b>{{ item.value }}</b></p></article>
-                        <article class="stats-insight"><b>按学科看进步</b><p>语文关注认识、模糊、未学的变化；数学同时看正确率和答题时间，避免只追求做题数量。</p></article>
-                    </div>
-                    <div v-else class="stats-panels stats-detail-grid stats-review-grid">
-                        <article><div class="stats-card-heading"><div><h2>错题状态</h2><p>复习优先处理未掌握内容</p></div><span>复习</span></div>
-                            <p v-for="(count,status) in statsData.mistakes?.status||{}"><span>{{ status }}</span> <b>{{ count }}</b></p>
-                            <p v-if="!Object.keys(statsData.mistakes?.status||{}).length" class="muted">暂时没有错题数据。</p></article>
-                        <article><div class="stats-card-heading"><div><h2>阶段进度</h2><p>当前学习阶段完成情况</p></div><span>进度</span></div>
-                            <p>{{ statsData.stageProgress?.stage || '尚未开始' }}</p>
-                            <div class="progress-line"><i :style="{width:(statsData.stageProgress?.percent||0)+'%'}"></i></div>
-                            <p>{{ statsData.stageProgress?.completed||0 }} / {{ statsData.stageProgress?.total||0 }}（{{ statsData.stageProgress?.percent||0 }}%）</p>
-                            <div class="subject-summary"><p v-for="item in statsData.subjects||[]">{{ item.subject }}：{{ item.sessions }} 次 · {{ item.accuracy }}%</p></div></article>
-                        <article class="stats-insight"><b>下一步</b><p v-if="dashboard.pendingMistakes">现在有 {{ dashboard.pendingMistakes }} 条待复习内容，建议先复习再开始新题。</p><p v-else>当前没有待复习错题，可以继续保持每天练习。</p></article>
-                    </div>
-                </div>
-            </section>
-
-            <section v-else-if="view === 'print'" class="page-section print-page">
-                <div class="page-heading no-print">
-                    <div><p class="eyebrow">练习生成</p>
-                        <h1>随机题目打印</h1></div>
-                    <div class="answer-actions">
-                        <button @click="generatePrintable">重新生成</button>
-                        <button class="primary" :disabled="!printQuestions.length" @click="printWorksheet">打印 /
-                            保存PDF
-                        </button>
-                    </div>
-                </div>
-                <div class="math-options no-print">
-                    <label>范围<select v-model.number="printConfig.max">
-                        <option :value="10">10以内</option>
-                        <option :value="20">20以内</option>
-                        <option :value="50">50以内</option>
-                        <option :value="100">100以内</option>
-                    </select></label>
-                    <label>算术题数量<input type="number" min="0" max="100" v-model.number="printConfig.count"></label>
-                    <label>文字题数量<input type="number" min="0" max="50"
-                                            v-model.number="printConfig.wordProblems"></label>
-                    <label>答案<select v-model="printConfig.showAnswers">
-                        <option :value="false">单独答案页</option>
-                        <option :value="true">题目下显示</option>
-                    </select></label>
-                </div>
-                <article class="print-summary card" v-if="printQuestions.length">
-                    <span class="setup-icon">🖨️</span><h2>试卷已生成</h2>
-                    <p>共 {{ printQuestions.length }} 道题。预览、打印或保存为 PDF。</p>
-                    <button class="primary big" type="button" @click="printPreview=true">打开试卷预览</button>
-                </article>
-                <div v-else class="empty-state card"><span>📝</span><h2>还没有试卷</h2><p>调整条件后重新生成。</p></div>
-            </section>
-
-            <section v-else-if="view === 'subject'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">{{ subjectName }}区</p>
-                        <h1>{{ subjectName }}学习内容</h1></div>
-                </div>
-                <div v-if="!enabledSubjectItems.length" class="empty-state card"><span>📚</span>
-                    <h2>内容正在准备</h2>
-                    <p>管理员添加内容后会显示在这里。</p></div>
-                <div v-else class="content-cards">
-                    <article v-for="(item,index) in visibleSubjectItems" :key="item.id">
-                        <button type="button" class="list-card-trigger" @click="openPagedDetail('subject', index)">
-                            <span class="list-card-top"><b>{{ item.stage }} · {{ item.type || '学习内容' }}</b><em>内容卡</em></span>
-                            <strong>{{ item.title }}</strong>
-                            <small>{{ item.body }}</small>
-                            <span class="list-card-link">打开详情 →</span>
-                        </button>
-                    </article>
-                </div>
-                <learning-pager :page="subjectPage" :page-count="subjectPageCount" :total="enabledSubjectItems.length"
-                                @change="changeSubjectPage"></learning-pager>
-            </section>
-
-            <section v-else-if="view === 'resources'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">资源中心</p>
-                        <h1>{{ resourceMode === 'library' ? '开放学习库' : '家庭资料夹' }}</h1>
-                        <p class="muted">列表分页展示，点条目打开独立详情。</p></div>
-                    <learning-tabs class="resource-mode" :items="resourceTabs" :active="resourceMode"
-                                   @change="resourceMode=$event"></learning-tabs>
-                </div>
-                <article v-if="resourceMode === 'library'" class="card library-search">
-                    <section class="library-module library-module-types">
-                        <learning-module-header eyebrow="资源模块" title="选择学习库" description="先选模块，再在对应内容区浏览。"
-                                                :count="visibleLibraryTypes.length + ' 个模块'"></learning-module-header>
-                        <div class="library-types">
-                            <button v-for="item in visibleLibraryTypes" :key="item.id"
-                                    :class="{active:libraryType===item.id}" @click="selectLibraryType(item.id)">
-                                <span>{{ item.icon }}</span><b>{{ item.name }}</b><small>{{ item.description }}</small>
-                            </button>
-                        </div>
-                    </section>
-
-                    <section class="library-module library-module-query">
-                        <learning-module-header :eyebrow="libraryType==='textbooks' ? '目录方式' : '查询入口'"
-                                                :title="libraryType==='textbooks' ? '目录浏览或搜索' : '查找内容'"
-                                                :description="libraryHint" :count="libraryLoading ? '加载中…' : ''"></learning-module-header>
-                        <div class="library-query" v-if="libraryType!=='textbooks' || textbookMode==='search'">
-                            <input v-model.trim="libraryQuery" @keyup.enter="searchLibrary"
-                                   :placeholder="libraryPlaceholder">
-                            <button class="primary" :disabled="libraryLoading" @click="searchLibrary">{{
-                                libraryLoading?'查询中…':'查询' }}
-                            </button>
-                            <button v-if="libraryType==='poetry'" :disabled="libraryLoading" @click="resetPoetryFilters">重置</button>
-                        </div>
-                        <p v-if="libraryType==='textbooks' && textbookMode==='browse'" class="library-path">当前位置：{{ textbookPrefix || '全部教材' }}</p>
-                    </section>
-                    <p v-if="libraryStatusTip" class="library-status">{{ libraryStatusTip }}</p>
-                    <p v-if="libraryLoading" class="library-status">正在查询本地数据，请稍候…</p>
-
-                    <template v-if="libraryType==='textbooks'">
-                        <section class="library-module library-module-textbooks">
-                            <div class="textbook-toolbar">
-                                <button :class="{active:textbookMode==='browse'}"
-                                        @click="textbookMode='browse';libraryQuery='';loadTextbookTree()">目录浏览
-                                </button>
-                                <button :class="{active:textbookMode==='search'}"
-                                        @click="textbookMode='search';libraryItems=[];librarySelected=null">搜索
-                                </button>
-                            </div>
-                            <div v-if="textbookMode==='browse' && textbookFolders.length" class="library-submodule">
-                                <div class="library-submodule-heading"><b>目录文件夹</b><small>点文件夹进入下一层</small></div>
-                                <div class="folder-grid">
-                                    <button v-for="folder in visibleTextbookFolders" :key="folder" @click="openTextbookFolder(folder)">
-                                        📁 {{ folder }}
-                                    </button>
-                                </div>
-                                <learning-pager v-if="textbookFolderPageCount > 1" :page="textbookFolderPage"
-                                                :page-count="textbookFolderPageCount" :total="textbookFolders.length"
-                                                @change="changeTextbookFolderPage"></learning-pager>
-                            </div>
-                            <div v-if="libraryItems.length" class="library-submodule">
-                                <div class="library-submodule-heading"><b>{{ textbookMode==='search' ? '搜索结果' : '当前目录教材' }}</b><small>共 {{ libraryItems.length }} 项</small></div>
-                                <div class="resource-list">
-                                    <article v-for="item in visibleTextbookItems" :key="item.url||item.path">
-                                        <span>📕</span>
-                                        <div><h3>{{ item.path.split('/').pop() }}</h3><small>{{ item.path }}</small></div>
-                                        <button v-if="item.url" @click="openLibrary(item)">打开地址</button>
-                                    </article>
-                                </div>
-                                <learning-pager v-if="textbookBookPageCount > 1" :page="textbookBookPage"
-                                                :page-count="textbookBookPageCount" :total="libraryItems.length"
-                                                @change="changeTextbookBookPage"></learning-pager>
-                            </div>
-                            <p v-if="!textbookFolders.length && !libraryItems.length && libraryTip" class="library-status">{{ libraryTip }}</p>
-                        </section>
-                    </template>
-
-                    <template v-else>
-                        <section class="library-module library-filter-module" v-if="libraryType==='poetry' && libraryDynasties.length">
-                            <learning-module-header eyebrow="第一层筛选" title="按朝代" description="先缩小年代范围，再看诗人。"
-                                                    :count="libraryDynasties.length + ' 个朝代'"></learning-module-header>
-                            <div class="tag-row">
-                                <b class="tag-label">朝代</b>
-                                <button type="button" :class="{active:!libraryDynasty}" @click="selectPoetryDynasty('')">全部</button>
-                                <button type="button" v-for="tag in visibleLibraryDynasties" :key="tag.id"
-                                        :class="{active:libraryDynasty===tag.id}" @click="selectPoetryDynasty(tag.id)">{{ tag.name }}<small>{{ tag.count }}</small></button>
-                            </div>
-                            <learning-pager v-if="libraryDynastyPageCount > 1" class="library-filter-pager" :page="libraryDynastyPage" :page-count="libraryDynastyPageCount" :total="libraryDynasties.length"
-                                            :loading="libraryLoading" @change="changeLibraryDynastyPage"></learning-pager>
-                        </section>
-                        <section class="library-module library-filter-module" v-if="libraryTags.length">
-                            <learning-module-header eyebrow="第二层筛选" :title="libraryFilterLabel" :description="libraryFilterHint"
-                                                    :count="libraryTags.length + ' 个选项'"></learning-module-header>
-                            <div class="tag-row">
-                                <b class="tag-label">{{ libraryFilterLabel }}</b>
-                                <button type="button" :class="{active:!libraryTag}" @click="selectLibraryTag('')">{{ libraryFilterAllLabel }}</button>
-                                <button type="button" v-for="tag in visibleLibraryTags" :key="tag.id"
-                                        :class="{active:libraryTag===tag.id}" @click="selectLibraryTag(tag.id)">{{ tag.name }}<small v-if="tag.count">{{ tag.count }}</small></button>
-                            </div>
-                            <learning-pager v-if="libraryTagPageCount > 1" class="library-filter-pager" :page="libraryTagPage" :page-count="libraryTagPageCount" :total="libraryTags.length"
-                                            :loading="libraryLoading" @change="changeLibraryTagPage"></learning-pager>
-                        </section>
-                        <section class="library-module library-results-module">
-                            <learning-module-header eyebrow="内容列表" :title="libraryResultsTitle"
-                                                    :description="libraryTotal ? '当前筛选共 ' + libraryTotal + ' 条' : '暂无符合条件的内容'"
-                                                    :count="libraryTotal ? '第 ' + libraryPage + ' / ' + libraryPageCount + ' 页' : ''"></learning-module-header>
-                            <div class="library-list-grid" :class="'library-list-' + libraryType" v-if="libraryItems.length">
-                                <button v-for="(item,index) in libraryItems" :key="libraryItemKey(item,index)"
-                                        type="button" class="library-item" :class="'library-item-' + libraryType" @click="selectLibraryItem(index)">
-                                    <span class="library-item-icon">{{ libraryType==='poetry' ? '📜' : libraryType==='character' ? '✍️' : '📘' }}</span>
-                                    <b>{{ libraryTitle(item) }}</b>
-                                    <small>{{ libraryText(item) }}</small>
-                                    <span class="list-card-link">打开详情 →</span>
-                                </button>
-                            </div>
-                            <p v-else-if="libraryTip" class="library-status">{{ libraryTip }}</p>
-                            <learning-pager :page="libraryPage" :page-count="libraryPageCount" :total="libraryTotal"
-                                            :loading="libraryLoading" @change="loadLibraryPage"></learning-pager>
-                        </section>
-                    </template>
-                </article>
-                <div v-else class="upload-block">
-                    <div class="page-heading compact">
-                        <div>
-                            <p class="eyebrow">本地上传</p>
-                            <h2>家庭资料夹</h2>
-                            <p class="muted">仅展示家庭上传文件（不含学习库音频包）；完整上传/删除在管理后台。</p>
-                        </div>
-                        <button @click="loadResources">刷新</button>
-                    </div>
-                    <div class="resource-folders">
-                        <button v-for="folder in resourceFolders" :key="folder.id"
-                                :class="{active:resourceSubject===folder.id}"
-                                @click="resourceSubject=folder.id;loadResources()">
-                            <span>{{ folder.icon }}</span>{{ folder.name }}
-                        </button>
-                    </div>
-                    <div v-if="!resourceList.length" class="empty-state card"><span>📁</span>
-                        <h2>这个分类还没有上传文件</h2>
-                        <p>管理员在后台上传后会出现在这里。</p></div>
-                    <template v-else>
-                        <p class="muted">共 {{ resourceList.length }} 个文件，点条目打开独立预览。</p>
-                        <div class="resource-list">
-                            <article v-for="item in visibleResources" :key="item.path">
-                                <span>{{ fileIcon(item.path) }}</span>
-                                <div><h3>{{ item.path.split('/').pop() }}</h3><small>{{ formatSize(item.size) }} · {{
-                                    new Date(item.modifiedAt).toLocaleDateString() }}</small></div>
-                                <button type="button" @click="previewResource(item)">打开</button>
-                            </article>
-                        </div>
-                        <learning-pager :page="resourcePage" :page-count="resourcePageCount" :total="resourceList.length"
-                                        @change="changeResourcePage"></learning-pager>
-                    </template>
-                </div>
-            </section>
-
-            <section v-else-if="view === 'stages'" class="page-section">
-                <div class="page-heading">
-                    <div><p class="eyebrow">小学区</p>
-                        <h1>选择学习阶段</h1></div>
-                </div>
-                <div class="stage-grid">
-                    <button v-for="stage in visibleStages" :key="stage.name" @click="chooseStage(stage.name)"><i>{{ stage.index }}</i><b>{{ stage.name
-                        }}</b><small>{{ stage.index===0?'打好入学基础':'同步阶段学习' }}</small></button>
-                </div>
-                <learning-pager v-if="stagePageCount > 1" :page="stagePage" :page-count="stagePageCount" :total="stages.length"
-                                @change="changeStagePage"></learning-pager>
-            </section>
-
-            <section v-else-if="view === 'placeholder'" class="page-section">
-                <div class="empty-state card large"><span>🚧</span>
-                    <h1>{{ placeholderTitle }}正在准备中</h1>
-                    <p>入口和学习记录结构已经预留，下一批内容会逐步加入。</p>
-                    <button class="primary" @click="goHome">返回首页</button>
-                </div>
-            </section>
-        </main>
+<body class="learn-page stage-kids">
+<header class="mc-bar">
+    <h1>📚 成长学习乐园</h1>
+    <div class="mc-bar-right">
+        <button type="button" class="mc-btn" id="btnVoice">🔊 语音开</button>
+        <button type="button" class="mc-btn" id="btnWrong">📒 错题本</button>
+        <button type="button" class="mc-btn" id="btnRes">🗂️ 家庭资料</button>
+        <a class="mc-btn" id="adminLink" href="admin.html">资料管理</a>
+        <a class="mc-btn" id="backLink" href="../lobby/index.html">返回大厅</a>
     </div>
-    <learning-detail v-if="detail" :title="detailTitle" :meta="detailMeta" :can-prev="detailCanPrev"
-                     :can-next="detailCanNext" :loading="detail.loading" @close="closeDetail"
-                     @prev="moveDetail(-1)" @next="moveDetail(1)">
-        <template v-if="detail.kind === 'word' && selectedWord">
-            <div class="word-detail">
-                <article class="word-detail-info">
-                    <button class="sound-button" type="button" @click="speak(selectedWord.character)">🔊 听读音</button>
-                    <div class="big-character">{{ selectedWord.character }}</div>
-                    <h2>{{ selectedWord.pinyin }}</h2>
-                    <p><b>组词：</b>{{ selectedWord.words }}</p>
-                    <p><b>例句：</b>{{ selectedWord.sentence }}</p>
-                    <p class="meaning">{{ selectedWord.meaning }}</p>
-                </article>
-                <article class="detail-writing">
-                    <div class="card-title"><div><h3>写一写</h3><small>在田字格中练习</small></div><button type="button" @click="clearCanvas">清除</button></div>
-                    <div class="canvas-wrap"><canvas ref="writingCanvas" width="520" height="520"></canvas><span v-if="showGuide" class="guide-char">{{ selectedWord.character }}</span></div>
-                    <label class="guide-toggle"><input type="checkbox" v-model="showGuide"> 显示描红参考</label>
-                    <div class="answer-actions"><button type="button" @click="showStrokeFor(selectedWord.character)">看笔顺</button><button class="success" type="button" @click="recordWord(true)">我认识</button><button class="warning" type="button" @click="recordWord(false)">还要复习</button></div>
-                </article>
-            </div>
-        </template>
-        <template v-else-if="detail.kind === 'library' && librarySelected">
-            <div v-if="libraryType === 'english' || libraryType === 'vocab'" class="library-detail">
-                <div class="detail-word-mark">{{ librarySelected.word }}</div>
-                <p class="detail-phonetic" v-if="librarySelected.phonetic">/{{ librarySelected.phonetic }}/</p>
-                <p class="detail-translation">{{ librarySelected.translation || '暂无释义' }}</p>
-                <img v-if="libraryPanelImage" class="panel-image" :src="libraryPanelImage" :alt="librarySelected.word">
-                <button class="primary big" type="button" @click="playSelectedAudio">听发音</button>
-            </div>
-            <div v-else-if="libraryType === 'dictionary'" class="library-detail dictionary-detail">
-                <div class="detail-word-mark">{{ librarySelected.word }}</div>
-                <p class="detail-phonetic" v-if="librarySelected.phonetic">/{{ librarySelected.phonetic }}/</p>
-                <p class="detail-translation">{{ librarySelected.translation || '暂无释义' }}</p>
-            </div>
-            <div v-else-if="libraryType === 'poetry'" class="library-detail poetry-detail">
-                <div class="poetry-detail-head"><span>古诗词</span><p class="detail-poetry-author">{{ librarySelected.dynasty }} · {{ librarySelected.author }}</p></div>
-                <div class="poetry-lines">
-                    <p v-for="(line,idx) in (librarySelected.paragraphs||[])" :key="idx" class="poetry-line"><i>{{ idx + 1 }}</i><span>{{ line }}</span></p>
-                </div>
-                <div class="answer-actions poetry-actions"><button class="primary" type="button" @click="speak((librarySelected.paragraphs||[]).join(' '))">朗读</button><button type="button" @click="recordPoetryRead">记一次阅读</button></div>
-            </div>
-            <div v-else class="library-detail character-detail">
-                <div class="stroke-head"><b class="stroke-char">{{ strokeData ? strokeData.character : librarySelected.character }}</b><span v-if="strokeData">{{ Array.isArray(strokeData.pinyin) ? strokeData.pinyin.join(' ') : strokeData.pinyin }}</span></div>
-                <canvas ref="strokeCanvas" width="360" height="360" class="stroke-canvas"></canvas>
-                <div class="answer-actions"><button class="primary" type="button" @click="playStrokeAnimation">重播笔顺</button><button type="button" @click="practiceStrokeCharacter">去语文区练写</button></div>
-            </div>
-        </template>
-        <template v-else-if="detail.kind === 'mistake' && detail.item">
-            <div class="review-detail">
-                <div class="mistake-meta"><span>{{ detail.item.subject }} · {{ detail.item.module }}</span><b :class="statusClass(detail.item.status)">{{ detail.item.status }}</b></div>
-                <h3>{{ detail.item.question }}</h3>
-                <p>你的答案：<s>{{ detail.item.userAnswer || '未作答' }}</s></p>
-                <p>正确答案：<strong>{{ detail.item.correctAnswer }}</strong></p>
-                <p class="detail-note">错误 {{ detail.item.errorCount }} 次 · 已复习 {{ detail.item.reviewCount }} 次 · 连续答对 {{ detail.item.consecutiveCorrect }} 次</p>
-                <div class="answer-actions"><button class="warning" type="button" @click="reviewMistake(detail.item,false)">这次还不会</button><button class="success" type="button" @click="reviewMistake(detail.item,true)">这次答对了</button></div>
-            </div>
-        </template>
-        <template v-else-if="detail.kind === 'record' && detail.item">
-            <div class="record-detail"><div class="detail-stat"><span>完成情况</span><strong>{{ detail.item.correct }} / {{ detail.item.total }}</strong></div><p>学习阶段：{{ detail.item.stage }}</p><p>学习时间：{{ formatDate(detail.item.createdAt) }}</p><p>用时：{{ formatDuration(detail.item.durationSeconds || 0) }}</p><p>补充信息：{{ formatDetails(detail.item.details) }}</p></div>
-        </template>
-        <template v-else-if="detail.kind === 'subject' && detail.item">
-            <div class="subject-detail"><p>{{ detail.item.body }}</p><div v-if="detail.item.answer" class="answer-box"><b>参考答案</b><p>{{ detail.item.answer }}</p></div></div>
-        </template>
-    </learning-detail>
-    <learning-detail v-if="preview" :title="preview.name" meta="资料预览" @close="closePreview">
-        <div class="resource-preview-detail">
-            <img v-if="preview.kind==='image'" :src="preview.url" :alt="preview.name">
-            <audio v-else-if="preview.kind==='audio'" :src="preview.url" controls autoplay></audio>
-            <video v-else-if="preview.kind==='video'" :src="preview.url" controls autoplay></video>
-            <div v-else class="file-preview-note"><span>📄</span><p>此文件将在新窗口打开。</p><button class="primary" type="button" @click="openResource(preview.path)">打开文件</button></div>
+</header>
+
+<main class="mc-wrap">
+    <nav class="stage-tabs" aria-label="切换学段">
+        <button type="button" class="stage-tab active" data-stage="kids">🧸 启蒙乐园<small>3–6 岁 · 幼儿园</small></button>
+        <button type="button" class="stage-tab" data-stage="primary">🎒 小学全科<small>1–6 年级</small></button>
+        <button type="button" class="stage-tab" data-stage="junior">🎓 初中全科<small>7–9 年级</small></button>
+    </nav>
+
+    <div class="mc-hud">
+        <span id="stageDesc">大图标 · 语音陪伴 · 零文字门槛</span>
+        <strong id="doneCount">已完成练习 0 次</strong>
+        <span id="syncBadge" title="登录家庭账号后自动跨设备同步进度">📱 本机保存</span>
+    </div>
+
+    <section class="lk-grid" id="learnGrid"></section>
+</main>
+
+<div class="mc-modal" id="wrongModal" hidden>
+    <div class="mc-modal-box lk-modal-wide">
+        <h2 class="mb-sm">📒 我的错题本</h2>
+        <div class="lk-list" id="wrongList"></div>
+        <div class="mc-row mt-sm">
+            <button type="button" class="mc-primary" id="closeWrong">关闭</button>
         </div>
-    </learning-detail>
-    <learning-detail v-if="printPreview" class="print-detail" title="试卷预览" meta="打印 / 保存 PDF" @close="closePrintPreview">
-        <article class="worksheet"><h1>成长小课堂练习题</h1>
-            <p class="worksheet-meta">姓名：____________　日期：____________　得分：____________</p>
-            <div class="worksheet-grid"><div v-for="(item,index) in printQuestions" :class="{wide:item.type==='文字题'}"><b>{{ index+1 }}.</b> {{ item.text }}<small v-if="printConfig.showAnswers">答案：{{ item.answer }}</small></div></div>
-            <section v-if="!printConfig.showAnswers" class="answer-sheet"><h2>参考答案</h2><p v-for="(item,index) in printQuestions">{{ index+1 }}. {{ item.answer }}</p></section>
-        </article>
-    </learning-detail>
-    <div v-if="showPassword" class="modal">
-        <form class="modal-card" @submit.prevent="changePassword"><h2>
-            {{student&&student.mustChangePassword?'首次登录，请设置新密码':'修改密码'}}</h2>
-            <p v-if="student&&student.mustChangePassword">修改成功后才能进入学习页面，下次请使用新密码登录。</p><input
-                    v-model="passwordForm.oldPassword" type="password" autocomplete="current-password"
-                    placeholder="原密码" required><input v-model="passwordForm.newPassword" type="password"
-                                                         autocomplete="new-password" minlength="6"
-                                                         placeholder="新密码（至少6位）" required><input
-                    v-model="passwordForm.confirmPassword" type="password" autocomplete="new-password" minlength="6"
-                    placeholder="再次输入新密码" required>
-            <div class="answer-actions">
-                <button v-if="student&&student.mustChangePassword" type="button" @click="leaveStudent">退出登录</button>
-                <button v-else type="button" @click="showPassword=false">取消</button>
-                <button class="primary">保存</button>
-            </div>
-        </form>
     </div>
 </div>
-<script src="js/vue.global.prod.js?v=20260720-2"></script>
-<script src="js/parts/merge.js?v=20260826-1"></script>
-<script src="js/parts/ui.js?v=20260826-2"></script>
-<script src="js/parts/core.js?v=20260826-2"></script>
-<script src="js/parts/chinese.js?v=20260826-1"></script>
-<script src="js/parts/math.js?v=20260826-1"></script>
-<script src="js/parts/olympiad.js?v=20260826-1"></script>
-<script src="js/parts/poetry-library.js?v=20260826-2"></script>
-<script src="js/parts/library.js?v=20260826-2"></script>
-<script src="js/parts/resources.js?v=20260826-2"></script>
-<script src="js/app.js?v=20260826-1"></script>
+
+<div class="mc-modal" id="resModal" hidden>
+    <div class="mc-modal-box lk-modal-wide">
+        <h2 class="mb-sm">🗂️ 家庭资料柜</h2>
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="resSubject" aria-label="选择资料分类">
+                <option value="">全部资料</option>
+                <option value="picture-books">绘本</option>
+                <option value="chinese">语文资料</option>
+                <option value="math">数学资料</option>
+                <option value="english">英语资料</option>
+                <option value="worksheets">练习题</option>
+                <option value="history">历史资料</option>
+                <option value="chemistry">化学资料</option>
+            </select>
+        </div>
+        <div class="lk-list" id="resList"></div>
+        <div class="mc-row mt-sm">
+            <button type="button" class="mc-primary" id="closeRes">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script src="js/learn-kit.js"></script>
+<script src="js/learn-store.js"></script>
+<script src="js/learn-sync.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/home-modals.js"></script>
+<script src="js/home.js"></script>
 </body>
 </html>

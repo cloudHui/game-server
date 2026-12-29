@@ -1,0 +1,147 @@
+/* ==========================================================================
+ * 棋牌牌桌豪华祖母绿绒布背景、毛玻璃顶栏与状态胶囊样式
+ * 职责：统一升级 5 个牌桌（麻将/斗地主/跑得快/牛牛/拖拉机）的桌面质感与顶栏层次
+ * ========================================================================== */
+
+/* 祖母绿细绒桌面 + 柔和中心聚光 + 暗金圆角内框装饰（零侵入定位） */
+.table-bg {
+    background:
+        radial-gradient(ellipse 72% 62% at 50% 48%, rgba(45, 132, 86, .52) 0%, rgba(18, 72, 46, .28) 54%, rgba(7, 32, 22, .88) 100%),
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, .016) 0 2px, transparent 2px 6px),
+        linear-gradient(160deg, #144d33 0%, #0d3624 55%, #082318 100%) !important;
+}
+
+/* 桌面装饰性暗金内描边，不阻挡任何点击交互 */
+.table-bg::before {
+    content: "";
+    position: absolute;
+    inset: 58px 14px 12px;
+    border-radius: 24px;
+    border: 1px solid rgba(251, 191, 36, .16);
+    box-shadow: inset 0 0 42px rgba(0, 0, 0, .28);
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* 顶部磨砂毛玻璃导航条（左侧聚合局数/状态胶囊，右侧聚合操作按钮） */
+.top-bar {
+    height: 48px;
+    padding: 0 14px;
+    justify-content: flex-start;
+    gap: 8px;
+    background: linear-gradient(180deg, rgba(9, 28, 20, .86), rgba(9, 28, 20, .68));
+    border-bottom: 1px solid rgba(251, 191, 36, .22);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .28);
+}
+
+/* 顶栏首个操作按钮自动推至右侧，形成左右分区 */
+.top-bar [data-table-ux-ctrl="sound"] {
+    margin-left: auto;
+}
+
+/* 顶栏局数、状态与倍数胶囊 */
+.top-bar .room-info,
+.top-bar #tableState,
+.top-bar #multipleInfo {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 99px;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.top-bar .room-info {
+    background: rgba(251, 191, 36, .15);
+    border: 1px solid rgba(251, 191, 36, .34);
+    color: #fde68a;
+}
+.top-bar #tableState:not(:empty) {
+    background: rgba(255, 255, 255, .1);
+    color: #e2e8f0;
+}
+.top-bar #multipleInfo:not(:empty) {
+    background: rgba(56, 189, 248, .15);
+    border: 1px solid rgba(56, 189, 248, .3);
+    color: #bae6fd;
+}
+
+/* 顶栏操作按钮统一精致化（含全屏、音效、刷新、返回、退出） */
+.top-bar .back-btn {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, .2);
+    background: rgba(255, 255, 255, .11);
+    color: #f8fafc;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: background .15s, border-color .15s, transform .1s;
+    white-space: nowrap;
+}
+.top-bar .back-btn:hover {
+    background: rgba(255, 255, 255, .22);
+    border-color: rgba(251, 191, 36, .45);
+}
+.top-bar .back-btn:active { transform: scale(.96); }
+
+/* 退出房间警示按钮（替代旧版生硬内联样式） */
+.top-bar .back-btn.btn-exit-room {
+    background: linear-gradient(135deg, rgba(220, 38, 38, .88), rgba(185, 28, 28, .92));
+    border-color: rgba(252, 165, 165, .45);
+    color: #fff;
+}
+.top-bar .back-btn.btn-exit-room:hover {
+    background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+
+/* 连接状态与余牌胶囊（收拢到顶栏下方左右角，带呼吸信号圆点） */
+.ws-status {
+    top: 56px;
+    right: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: rgba(7, 24, 17, .68);
+    border: 1px solid rgba(255, 255, 255, .12);
+    font-size: 11.5px;
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+}
+.ws-status::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fbbf24;
+    box-shadow: 0 0 8px #fbbf24;
+}
+.ws-status.connected { color: #86efac; }
+.ws-status.connected::before { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.ws-status.disconnected { color: #fca5a5; }
+.ws-status.disconnected::before { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+/* 麻将剩余牌墙胶囊 */
+.wall-info:not(:empty) {
+    top: 56px;
+    left: 16px;
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: rgba(7, 24, 17, .68);
+    border: 1px solid rgba(251, 191, 36, .24);
+    color: #fde68a;
+    font-size: 12px;
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+}
+
+/* 麻将中央弃牌桌盘轻柔底框，让弃牌区更有牌桌边界感 */
+.discarded-center {
+    border-radius: 18px;
+    background: radial-gradient(ellipse at center, rgba(6, 28, 19, .36) 0%, rgba(6, 28, 19, .14) 100%);
+    border: 1px solid rgba(251, 191, 36, .16);
+    box-shadow: inset 0 2px 14px rgba(0, 0, 0, .24);
+}

@@ -1,0 +1,31 @@
+/* ==========================================================================
+ * 学段主题配色变量（启蒙 / 小学 / 初中）
+ * 通过给 body 挂 stage-kids / stage-primary / stage-junior 自动切换全页色调
+ * ========================================================================== */
+
+/* 学习页默认底色与文字主色 */
+body.learn-page {
+    background: var(--lk-bg, linear-gradient(155deg, #fff7ed 0%, #fef3c7 48%, #fce7f3 100%));
+    color: #1e293b;
+}
+
+/* 启蒙学段（3–6 岁）：温暖粉橙马卡龙主题 */
+body.stage-kids {
+    --mc-head-bg: linear-gradient(135deg, #ec4899, #f97316);
+    --mc-accent: #ec4899;
+    --lk-bg: linear-gradient(155deg, #fff1f2 0%, #fef9c3 55%, #e0f2fe 100%);
+}
+
+/* 小学学段（1–6 年级）：清爽天蓝青绿主题 */
+body.stage-primary {
+    --mc-head-bg: linear-gradient(135deg, #2563eb, #0ea5e9);
+    --mc-accent: #2563eb;
+    --lk-bg: linear-gradient(155deg, #eff6ff 0%, #ecfeff 55%, #f0fdf4 100%);
+}
+
+/* 初中学段（7–9 年级）：沉稳靛蓝紫主题 */
+body.stage-junior {
+    --mc-head-bg: linear-gradient(135deg, #4f46e5, #7c3aed);
+    --mc-accent: #4f46e5;
+    --lk-bg: linear-gradient(155deg, #eef2ff 0%, #f5f3ff 55%, #f8fafc 100%);
+}

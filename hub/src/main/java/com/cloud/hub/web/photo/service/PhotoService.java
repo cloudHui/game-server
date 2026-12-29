@@ -1,9 +1,6 @@
 package com.cloud.hub.web.photo.service;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,7 +10,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -27,14 +23,15 @@ import com.cloud.hub.web.photo.model.PhotoRecord;
 import com.cloud.hub.web.photo.repository.PhotoRepository;
 import com.cloud.hub.web.photo.storage.PhotoArchiveStore;
 import com.cloud.hub.web.photo.storage.PhotoCache;
+import com.cloud.hub.web.photo.support.PhotoFileSupport;
 import com.cloud.hub.web.service.UserService;
-import com.drew.metadata.Metadata;
 
 /**
- * 家庭相册业务核心服务。
+ * 家庭相册业务核心服务（对外门面）。
  * <p>
- * 负责上传编排、权限与可见性校验、原图热缓存调度及管理统计；
- * 图像编解码/EXIF 校正与分卷 ZIP 归档分别委托给 {@link PhotoImageProcessor} 与 {@link PhotoArchiveStore}。
+ * 负责分页查询、可见性与管理权限校验、缩略图/原图访问、改名删除与后台统计；
+ * 上传编排委托给 {@link PhotoUploadService}，图像处理与 EXIF 拆分在 {@code photo.image} 子包，
+ * 文件工具复用 {@link PhotoFileSupport}。
  *
  * @author cloud
  */
@@ -48,37 +45,34 @@ public class PhotoService {
     private final PhotoProperties properties;
     /** 相册元数据 SQLite 仓储 */
     private final PhotoRepository repo;
-    /** 原图解压结果 LRU 缓存 */
+    /** 历史 ZIP 原图解压 LRU 热缓存 */
     private final PhotoCache cache;
-    /** 图像编解码、EXIF 提取与缩略图渲染器 */
-    private final PhotoImageProcessor imageProcessor;
-    /** 原图分卷 ZIP 归档与解压存储器 */
+    /** 原图直存与历史 ZIP 解压存储器 */
     private final PhotoArchiveStore archiveStore;
-    /** 按图片 ID 分段的解压互斥锁映射 <图片ID, 锁对象>，避免同图并发重复解压 */
+    /** 图片上传全链路编排器 */
+    private final PhotoUploadService uploadService;
+    /** 按图片 ID 分段的解压互斥锁映射 <图片ID, 锁对象>，防止同图并发重复解压 */
     private final ConcurrentHashMap<Long, Object> extractLocks = new ConcurrentHashMap<>();
-    /** 归档目录绝对路径 */
+    /** 原图存储根目录 */
     private final Path archives;
-    /** 缩略图目录绝对路径 */
+    /** 缩略图存储根目录 */
     private final Path thumbs;
-    /** 上传暂存目录绝对路径 */
-    private final Path staging;
 
     /**
-     * 构造家庭相册业务服务并校验存储目录隔离性。
+     * 构造家庭相册服务、校验目录隔离性并清理残留暂存文件。
      *
      * @param properties 相册配置属性
      * @param repo       相册元数据仓储
-     * @param cache      原图热缓存管理器
-     * @throws IOException 目录创建失败或不可写时抛出
+     * @param cache      历史 ZIP 原图热缓存
+     * @throws IOException 目录不可写时抛出
      */
     public PhotoService(PhotoProperties properties, PhotoRepository repo, PhotoCache cache) throws IOException {
         this.properties = properties;
         this.repo = repo;
         this.cache = cache;
-        this.imageProcessor = new PhotoImageProcessor();
-        this.archives = ensureWritableDir(properties.getArchiveDir());
-        this.thumbs = ensureWritableDir(properties.getThumbnailDir());
-        this.staging = ensureWritableDir(properties.getStagingDir());
+        this.archives = PhotoFileSupport.ensureWritableDir(properties.getArchiveDir());
+        this.thumbs = PhotoFileSupport.ensureWritableDir(properties.getThumbnailDir());
+        Path staging = PhotoFileSupport.ensureWritableDir(properties.getStagingDir());
         if (archives.equals(thumbs)
                 || archives.equals(Paths.get(properties.getCacheDir()).toAbsolutePath().normalize())) {
             throw new IllegalStateException("图片库目录不能相同");
@@ -87,50 +81,34 @@ public class PhotoService {
             throw new IllegalStateException("图片库数量配置必须为正数");
         }
         this.archiveStore = new PhotoArchiveStore(archives, properties.getArchiveMaxBytes());
+        this.uploadService = new PhotoUploadService(properties, repo, archiveStore, thumbs, staging);
+        int orphans = PhotoFileSupport.cleanupStagingOrphans(staging);
+        if (orphans > 0) {
+            log.info("已清理相册暂存残留临时文件数: {}", orphans);
+        }
     }
 
     /**
-     * 上传单张图片并完成 EXIF 校正、缩略图生成、分卷归档与入库。
+     * 上传单张图片（无客户端文件时间参数的兼容入口）。
      *
-     * @param upload 上传的文件对象
+     * @param upload 上传文件对象
      * @param user   当前上传用户
      * @return 图片对外视图字典
      */
     public Map<String, Object> upload(MultipartFile upload, UserService.UserInfo user) {
-        Path temp = null;
-        Path thumb = null;
-        try {
-            validateUploadFile(upload);
-            String original = safeOriginal(upload.getOriginalFilename());
-            temp = saveToStaging(upload);
-            PhotoImageProcessor.ImageData image = imageProcessor.readImage(temp, properties.getMaxPixels());
-            // 仅解析一次 EXIF 元数据并复用于方向校正与拍摄时间提取，避免重复读取磁盘文件
-            Metadata metadata = imageProcessor.readMetadata(temp);
-            BufferedImage oriented = imageProcessor.orientAndValidate(image.image, metadata, properties.getMaxPixels());
-            PhotoImageProcessor.Capture capture = imageProcessor.extractCapture(
-                    metadata, safeLastModified(upload), properties.getDefaultZone());
+        return uploadService.upload(upload, user, 0L);
+    }
 
-            String token = UUID.randomUUID().toString().replace("-", "");
-            String thumbRelative = capture.path() + "/" + token + ".jpg";
-            thumb = PhotoArchiveStore.resolveUnder(thumbs, thumbRelative);
-            Files.createDirectories(thumb.getParent());
-            imageProcessor.writeThumbnail(
-                    oriented, thumb, properties.getThumbnailMaxWidth(), properties.getThumbnailMaxHeight());
-
-            PhotoArchiveStore.ArchiveRef ar = archiveStore.archive(temp, capture.path(), token + "." + image.extension);
-            PhotoRecord record = buildAndSaveRecord(temp, user, original, image, oriented, capture, ar, thumbRelative);
-            log.info("图片上传成功 photoId={}, user={}, size={}", record.id, user.getUsername(), record.originalSize);
-            return record.publicView();
-        } catch (PhotoException e) {
-            cleanup(thumb);
-            throw e;
-        } catch (Exception e) {
-            cleanup(thumb);
-            log.warn("图片上传处理失败: {}", e.getMessage());
-            throw new PhotoException(500, "图片处理失败", e);
-        } finally {
-            cleanup(temp);
-        }
+    /**
+     * 上传单张图片（支持携带客户端文件修改时间以还原无 EXIF 照片时间线）。
+     *
+     * @param upload             上传文件对象
+     * @param user               当前上传用户
+     * @param clientLastModified 客户端本地文件修改时间（毫秒）
+     * @return 图片对外视图字典
+     */
+    public Map<String, Object> upload(MultipartFile upload, UserService.UserInfo user, long clientLastModified) {
+        return uploadService.upload(upload, user, clientLastModified);
     }
 
     /**
@@ -139,25 +117,25 @@ public class PhotoService {
      * @param user  当前登录用户
      * @param page  页码（从 1 开始）
      * @param size  每页条数（1-100）
-     * @param owner 管理员筛选的上传者用户名（非管理员自动忽略）
-     * @return 包含分页明细、总数与可见模式的响应字典
-     * @throws Exception 数据库查询异常时抛出
+     * @param owner 管理员筛选的上传者用户名
+     * @return 分页列表、总数与可见模式字典
+     * @throws Exception 数据库查询失败时抛出
      */
     public Map<String, Object> list(UserService.UserInfo user, int page, int size, String owner) throws Exception {
-        page = Math.max(1, page);
-        size = Math.max(1, Math.min(100, size));
+        int safePage = Math.max(1, page);
+        int safeSize = Math.max(1, Math.min(100, size));
         Long filter = visibleOwner(user);
-        String name = user.isAdmin() ? owner : null;
-        List<PhotoRecord> rows = repo.list(filter, page, size, name);
+        String filterName = user.isAdmin() ? owner : null;
+        List<PhotoRecord> rows = repo.list(filter, safePage, safeSize, filterName);
         List<Map<String, Object>> items = new ArrayList<>();
-        for (PhotoRecord r : rows) {
-            items.add(r.publicView());
+        for (PhotoRecord record : rows) {
+            items.add(record.publicView());
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
-        out.put("page", page);
-        out.put("pageSize", size);
-        out.put("total", repo.count(filter, name));
+        out.put("page", safePage);
+        out.put("pageSize", safeSize);
+        out.put("total", repo.count(filter, filterName));
         out.put("visibilityMode", repo.visibility());
         return out;
     }
@@ -168,114 +146,140 @@ public class PhotoService {
      * @param id   图片 ID
      * @param user 当前请求用户
      * @return 可见的相册记录
-     * @throws Exception 记录不存在、无权查看或查询失败时抛出
+     * @throws Exception 不存在或无权查看时抛出
      */
     public PhotoRecord requireVisible(long id, UserService.UserInfo user) throws Exception {
-        PhotoRecord r = repo.find(id);
-        if (r == null) {
+        PhotoRecord record = repo.find(id);
+        if (record == null) {
             throw new PhotoException(404, "图片不存在");
         }
-        if (!user.isAdmin() && "OWN".equals(repo.visibility()) && r.ownerUserId != user.getUserId()) {
+        if (!user.isAdmin() && "OWN".equals(repo.visibility()) && record.ownerUserId != user.getUserId()) {
             throw new PhotoException(403, "无权查看该图片");
         }
-        return r;
+        return record;
     }
 
     /**
-     * 读取指定图片的缩略图字节流。
+     * 读取指定图片的缩略图字节流（带权限校验）。
      *
      * @param id   图片 ID
      * @param user 当前请求用户
      * @return JPEG 缩略图字节数组
-     * @throws Exception 权限校验或文件读取失败时抛出
+     * @throws Exception 鉴权或读取失败时抛出
      */
     public byte[] thumbnail(long id, UserService.UserInfo user) throws Exception {
-        PhotoRecord r = requireVisible(id, user);
-        Path f = PhotoArchiveStore.resolveUnder(thumbs, r.thumbnailPath);
-        if (!Files.isRegularFile(f)) {
+        return readThumbnailBytes(requireVisible(id, user));
+    }
+
+    /**
+     * 根据已鉴权的照片记录直接读取缩略图字节数组。
+     *
+     * @param record 已鉴权照片记录
+     * @return JPEG 缩略图字节数组
+     * @throws IOException 文件不存在或读取失败时抛出
+     */
+    public byte[] readThumbnailBytes(PhotoRecord record) throws IOException {
+        Path file = PhotoArchiveStore.resolveUnder(thumbs, record.thumbnailPath);
+        if (!Files.isRegularFile(file)) {
             throw new PhotoException(404, "缩略图不存在");
         }
-        return Files.readAllBytes(f);
+        return Files.readAllBytes(file);
     }
 
     /**
-     * 获取原图访问租约；若热缓存未命中则按图片 ID 串行解压至缓存目录。
+     * 获取原图访问句柄（带权限校验）。
      *
      * @param id   图片 ID
      * @param user 当前请求用户
-     * @return 原图租约与响应元信息
-     * @throws Exception 权限校验或解压失败时抛出
+     * @return 原图下载句柄
+     * @throws Exception 鉴权或打开失败时抛出
      */
     public Original original(long id, UserService.UserInfo user) throws Exception {
-        PhotoRecord r = requireVisible(id, user);
-        Object lock = extractLocks.computeIfAbsent(id, k -> new Object());
+        return openOriginal(requireVisible(id, user));
+    }
+
+    /**
+     * 根据已鉴权的照片记录打开原图访问句柄（直存原图零拷贝直出，历史 ZIP 走 LRU 缓存）。
+     *
+     * @param record 已鉴权照片记录
+     * @return 原图访问句柄
+     * @throws IOException 读取或解压失败时抛出
+     */
+    public Original openOriginal(PhotoRecord record) throws IOException {
+        Path directFile = archiveStore.resolveDirectFile(record.archivePath, record.archiveEntry);
+        if (directFile != null) {
+            return new Original(directFile, Files.size(directFile), null, record.mediaType, record.originalName);
+        }
+        Object lock = extractLocks.computeIfAbsent(record.id, k -> new Object());
         try {
             synchronized (lock) {
-                Path cached = cache.get(id);
+                Path cached = cache.get(record.id);
                 if (cached == null) {
-                    extractToCache(id, r);
+                    extractToCache(record.id, record);
                 }
-                return new Original(cache.acquire(id), r.mediaType, r.originalName);
+                PhotoCache.Lease lease = cache.acquire(record.id);
+                return new Original(lease.getPath(), lease.getSize(), lease, record.mediaType, record.originalName);
             }
         } finally {
-            extractLocks.remove(id, lock);
+            extractLocks.remove(record.id, lock);
         }
     }
 
     /**
-     * 重命名图片显示名称（仅管理员或图片上传者可操作）。
+     * 重命名照片显示名称（仅管理员或上传者可操作）。
      *
-     * @param id   图片 ID
-     * @param name 新显示名称
+     * @param id   照片 ID
+     * @param name 新名称
      * @param user 当前请求用户
-     * @throws Exception 校验失败或数据库异常时抛出
+     * @throws Exception 校验或落库失败时抛出
      */
     public void rename(long id, String name, UserService.UserInfo user) throws Exception {
-        PhotoRecord r = repo.find(id);
-        requireManage(r, user);
-        repo.rename(id, cleanName(name));
+        PhotoRecord record = repo.find(id);
+        requireManage(record, user);
+        repo.rename(id, PhotoFileSupport.cleanDisplayName(name));
     }
 
     /**
-     * 逻辑删除图片并清理对应的缩略图与原图热缓存。
+     * 逻辑删除照片并同步清理缩略图、热缓存与直存原图，回收磁盘空间。
      *
-     * @param id   图片 ID
+     * @param id   照片 ID
      * @param user 当前请求用户
-     * @throws Exception 权限校验或删除失败时抛出
+     * @throws Exception 鉴权或删除失败时抛出
      */
     public void delete(long id, UserService.UserInfo user) throws Exception {
-        PhotoRecord r = repo.find(id);
-        requireManage(r, user);
+        PhotoRecord record = repo.find(id);
+        requireManage(record, user);
         repo.delete(id);
-        Files.deleteIfExists(PhotoArchiveStore.resolveUnder(thumbs, r.thumbnailPath));
+        Files.deleteIfExists(PhotoArchiveStore.resolveUnder(thumbs, record.thumbnailPath));
+        archiveStore.deleteDirectIfPresent(record.archivePath, record.archiveEntry);
         cache.remove(id);
-        log.info("图片逻辑删除 photoId={}, by={}", id, user.getUsername());
+        log.info("图片删除成功 photoId={}, by={}", id, user.getUsername());
     }
 
     /**
      * 汇总相册存储路径、数量与磁盘占用，供管理后台展示。
      *
      * @return 管理统计字典
-     * @throws Exception 查询或扫描目录失败时抛出
+     * @throws Exception 统计失败时抛出
      */
     public Map<String, Object> adminInfo() throws Exception {
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("visibilityMode", repo.visibility());
-        m.put("archiveDir", archives.toString());
-        m.put("thumbnailDir", thumbs.toString());
-        m.put("cacheDir", Paths.get(properties.getCacheDir()).toAbsolutePath().normalize().toString());
-        m.put("cacheFiles", cache.size());
-        m.put("cacheMaxFiles", properties.getCacheMaxFiles());
-        m.put("photoCount", repo.count(null, null));
-        m.put("archiveBytes", PhotoArchiveStore.treeSize(archives));
-        m.put("thumbnailBytes", PhotoArchiveStore.treeSize(thumbs));
-        return m;
+        Map<String, Object> info = new LinkedHashMap<>();
+        info.put("visibilityMode", repo.visibility());
+        info.put("archiveDir", archives.toString());
+        info.put("thumbnailDir", thumbs.toString());
+        info.put("cacheDir", Paths.get(properties.getCacheDir()).toAbsolutePath().normalize().toString());
+        info.put("cacheFiles", cache.size());
+        info.put("cacheMaxFiles", properties.getCacheMaxFiles());
+        info.put("photoCount", repo.count(null, null));
+        info.put("archiveBytes", PhotoArchiveStore.treeSize(archives));
+        info.put("thumbnailBytes", PhotoArchiveStore.treeSize(thumbs));
+        return info;
     }
 
     /**
      * 修改全局相册可见性模式（ALL 全部可见 / OWN 仅看本人）。
      *
-     * @param mode 可见模式
+     * @param mode 可见性模式
      * @param by   操作人用户名
      * @throws Exception 模式非法或落库失败时抛出
      */
@@ -288,152 +292,96 @@ public class PhotoService {
     }
 
     /**
-     * 清空原图解压热缓存。
+     * 清空历史 ZIP 原图解压热缓存。
      *
-     * @return 实际清理的缓存文件数
-     * @throws IOException 清理文件失败时抛出
+     * @return 实际清理的文件数
+     * @throws IOException 清理失败时抛出
      */
     public int clearCache() throws IOException {
         return cache.clear();
     }
 
-    private Path ensureWritableDir(String value) throws IOException {
-        Path d = Paths.get(value).toAbsolutePath().normalize();
-        Files.createDirectories(d);
-        if (!Files.isWritable(d)) {
-            throw new IOException("目录不可写: " + d);
-        }
-        return d;
-    }
-
-    private void validateUploadFile(MultipartFile upload) {
-        if (upload == null || upload.isEmpty()) {
-            throw new PhotoException(400, "空文件");
-        }
-        if (upload.getSize() > properties.getMaxFileBytes()) {
-            throw new PhotoException(413, "文件超过大小限制");
-        }
-    }
-
-    private Path saveToStaging(MultipartFile upload) throws IOException {
-        Path temp = Files.createTempFile(staging, "upload-", ".tmp");
-        try (InputStream in = upload.getInputStream(); OutputStream out = Files.newOutputStream(temp)) {
-            imageProcessor.copyLimited(in, out, properties.getMaxFileBytes());
-        }
-        return temp;
-    }
-
-    private PhotoRecord buildAndSaveRecord(Path temp, UserService.UserInfo user, String original,
-                                           PhotoImageProcessor.ImageData image, BufferedImage oriented,
-                                           PhotoImageProcessor.Capture capture, PhotoArchiveStore.ArchiveRef ar,
-                                           String thumbRelative) throws Exception {
-        PhotoRecord r = new PhotoRecord();
-        r.displayName = displayName(original);
-        r.originalName = original;
-        r.ownerUserId = user.getUserId();
-        r.ownerUsername = user.getUsername();
-        r.capturedAt = capture.time;
-        r.capturedAtSource = capture.source;
-        r.capturedAtRaw = capture.raw;
-        r.uploadedAt = System.currentTimeMillis();
-        r.mediaType = image.mediaType;
-        r.extension = image.extension;
-        r.width = oriented.getWidth();
-        r.height = oriented.getHeight();
-        r.originalSize = Files.size(temp);
-        r.checksum = imageProcessor.sha256(temp);
-        r.archivePath = ar.path;
-        r.archiveEntry = ar.entry;
-        r.thumbnailPath = thumbRelative;
-        r.id = repo.insert(r);
-        return r;
-    }
-
+    /**
+     * 计算当前用户的归属过滤条件（非管理员且模式为 OWN 时仅查本人）。
+     *
+     * @param user 当前请求用户
+     * @return 归属用户 ID 或 null
+     * @throws Exception 查询配置失败时抛出
+     */
     private Long visibleOwner(UserService.UserInfo user) throws Exception {
         return !user.isAdmin() && "OWN".equals(repo.visibility()) ? (long) user.getUserId() : null;
     }
 
-    private Path extractToCache(long id, PhotoRecord r) throws IOException {
-        Path target = cache.target(id, r.extension);
+    /**
+     * 将历史 ZIP 中的原图解压并原子提交到 LRU 热缓存目录。
+     *
+     * @param id     照片 ID
+     * @param record 照片记录
+     * @throws IOException 解压或移动失败时抛出
+     */
+    private void extractToCache(long id, PhotoRecord record) throws IOException {
+        Path target = cache.target(id, record.extension);
         Path tmp = Files.createTempFile(Paths.get(properties.getCacheDir()).toAbsolutePath().normalize(),
                 id + "-", ".tmp");
         try {
-            archiveStore.extract(r.archivePath, r.archiveEntry, tmp);
+            archiveStore.extract(record.archivePath, record.archiveEntry, tmp);
             try {
                 Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
             }
             cache.commit(id, target);
-            return target;
         } finally {
             Files.deleteIfExists(tmp);
         }
     }
 
-    private void requireManage(PhotoRecord r, UserService.UserInfo user) {
-        if (r == null) {
+    /**
+     * 校验当前用户是否具备管理（改名/删除）指定照片的权限。
+     *
+     * @param record 照片记录
+     * @param user   当前请求用户
+     */
+    private void requireManage(PhotoRecord record, UserService.UserInfo user) {
+        if (record == null) {
             throw new PhotoException(404, "图片不存在");
         }
-        if (!user.isAdmin() && r.ownerUserId != user.getUserId()) {
+        if (!user.isAdmin() && record.ownerUserId != user.getUserId()) {
             throw new PhotoException(403, "只能管理自己上传的图片");
         }
     }
 
-    private long safeLastModified(MultipartFile upload) {
-        try {
-            return upload.getResource().lastModified();
-        } catch (Exception ignored) {
-            return 0;
-        }
-    }
-
-    private String safeOriginal(String name) {
-        name = name == null ? "photo" : name.replace('\\', '/');
-        name = name.substring(name.lastIndexOf('/') + 1).trim();
-        return name.isEmpty() ? "photo" : name.length() > 255 ? name.substring(name.length() - 255) : name;
-    }
-
-    private String displayName(String name) {
-        int dot = name.lastIndexOf('.');
-        return cleanName(dot > 0 ? name.substring(0, dot) : name);
-    }
-
-    private String cleanName(String name) {
-        if (name == null) {
-            throw new PhotoException(400, "名称不能为空");
-        }
-        String value = name.replaceAll("[\\p{Cntrl}]", "").trim();
-        if (value.isEmpty() || value.length() > 100) {
-            throw new PhotoException(400, "名称长度需为 1-100 个字符");
-        }
-        return value;
-    }
-
-    private void cleanup(Path path) {
-        if (path != null) {
-            try {
-                Files.deleteIfExists(path);
-            } catch (IOException ignored) {
-            }
-        }
-    }
-
     /**
-     * 原图下载响应封装，包含缓存文件租约、MIME 类型与原始文件名。
+     * 原图下载响应封装，统一兼容直存原图（零拷贝直读）与历史 ZIP 热缓存租约。
      */
-    public static class Original {
-        /** 原图缓存租约，使用完毕后调用方需关闭释放引用计数 */
+    public static class Original implements AutoCloseable {
+        /** 可直接流式读取的物理文件路径 */
+        public final Path filePath;
+        /** 文件总字节长度 */
+        public final long size;
+        /** 历史 ZIP 热缓存租约（直存原图为 null） */
         public final PhotoCache.Lease lease;
         /** 原图 HTTP MIME 类型 */
         public final String mediaType;
         /** 原图原始文件名 */
         public final String name;
 
-        Original(PhotoCache.Lease lease, String mediaType, String name) {
+        Original(Path filePath, long size, PhotoCache.Lease lease, String mediaType, String name) {
+            this.filePath = filePath;
+            this.size = size;
             this.lease = lease;
             this.mediaType = mediaType;
             this.name = name;
+        }
+
+        /**
+         * 释放关联的热缓存租约（直存原图无需释放操作）。
+         */
+        @Override
+        public void close() {
+            if (lease != null) {
+                lease.close();
+            }
         }
     }
 }

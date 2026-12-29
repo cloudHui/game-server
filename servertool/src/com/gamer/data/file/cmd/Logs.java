@@ -63,7 +63,7 @@ public final class Logs {
         SHORT.put("客户端下载", "下载");
         SHORT.put("清理以前日志", "清日志");
         SHORT.put("测服下载", "拉日志");
-        SHORT.put("Antigravity 重置公告", "重置公告");
+        SHORT.put("重置公告", "重置公告");
     }
 
     private Logs() {}

@@ -1,8 +1,157 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>家庭图片库</title><script src="../../shared/app-base.js"></script><link rel="stylesheet" href="../../shared/theme.css"><link rel="stylesheet" href="./photos.css"><link rel="stylesheet" href="./photo-upload-tasks.css"><link rel="stylesheet" href="./photo-viewer.css"></head>
-<body class="page-theme"><header><h1>家庭图片库</h1><div class="header-actions"><span id="userName"></span><a href="../lobby/index.html">回大厅</a></div></header>
-<main><section class="upload-card"><div><h2>上传照片</h2><p>支持 JPEG、PNG、WebP，一次最多 20 张；原图保真归档。</p></div><div class="upload-actions"><label class="file-button">选择照片<input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><button id="uploadButton" disabled>开始上传</button></div><div id="selection" class="selection"></div><div id="message" class="message"></div><section id="uploadTasks" class="upload-tasks" hidden><button id="uploadTasksToggle" class="upload-tasks-summary" type="button" aria-expanded="false"><span id="uploadTasksText"></span><span class="upload-tasks-arrow">⌄</span></button><div id="uploadTasksList" class="upload-file-list" hidden></div></section></section>
-<div class="library-bar"><div><h2>拍摄时间线</h2><span id="summary"></span></div><button id="refreshButton" class="ghost">刷新</button></div><section id="gallery" class="gallery" aria-live="polite"></section><div id="empty" class="empty" hidden>还没有照片，上传第一张家庭照片吧。</div><nav class="pager"><button id="prevButton" class="ghost">上一页</button><span id="pageLabel"></span><button id="nextButton" class="ghost">下一页</button></nav></main>
-<div id="viewer" class="viewer" hidden><button id="closeViewer" class="viewer-back" aria-label="返回图片列表">‹ 返回</button><div id="stage" class="stage"><img id="originalImage" alt="高清原图" draggable="false"></div></div>
-<script src="./photo-uploader.js"></script><script src="./photo-upload-tasks.js"></script><script src="./photo-viewer.js"></script><script src="./photos.js"></script></body></html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2563eb">
+    <title>家庭云相册</title>
+    <link rel="manifest" href="../../manifest.json">
+    <link rel="icon" type="image/svg+xml" href="../../shared/app-icon.svg">
+    <script src="../../shared/app-base.js"></script>
+    <script src="../../shared/mini-kit.js"></script>
+    <link rel="stylesheet" href="./css/layout.css">
+    <link rel="stylesheet" href="./css/upload.css">
+    <link rel="stylesheet" href="./css/gallery.css">
+    <link rel="stylesheet" href="./css/viewer.css">
+</head>
+<body>
+<header class="ph-header">
+    <div class="ph-brand">
+        <span class="ph-logo">📷</span>
+        <div>
+            <h1>家庭云相册</h1>
+            <span class="ph-sub" id="summary">正在加载相册…</span>
+        </div>
+    </div>
+    <div class="ph-header-right top-right">
+        <label class="ph-btn ph-btn-primary ph-upload-trigger" title="选择照片后立即开始上传">
+            <span>＋ 上传照片</span>
+            <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+        </label>
+        <span class="ph-user" id="userName"></span>
+        <a class="ph-btn ph-btn-ghost" id="backLink" href="../lobby/index.html">回大厅</a>
+    </div>
+</header>
+
+<main class="ph-main">
+    <!-- 拖拽/粘贴即传快捷区与折叠上传任务栏 -->
+    <section class="ph-dropzone" id="uploadDropZone">
+        <div class="ph-dropzone-inner">
+            <span class="ph-drop-ico">☁️</span>
+            <div class="ph-drop-text">
+                <strong>拖拽照片到这里，或直接按 Ctrl+V 粘贴截图即可立即上传</strong>
+                <span>支持 JPEG / PNG / WebP（单张 ≤ 50MB），原图无损保真，相同照片自动秒传跳过</span>
+            </div>
+            <label class="ph-btn ph-btn-soft">
+                选图上传
+                <input id="dropFileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+            </label>
+        </div>
+        <div id="message" class="ph-banner" hidden></div>
+
+        <section id="uploadTasks" class="ph-tasks" hidden>
+            <button id="uploadTasksToggle" class="ph-tasks-head" type="button" aria-expanded="false">
+                <span id="uploadTasksText"></span>
+                <span class="ph-tasks-arrow">⌄</span>
+            </button>
+            <div id="uploadTasksList" class="ph-tasks-list" hidden></div>
+        </section>
+    </section>
+
+    <!-- 搜索、视图密度与批量管理栏 -->
+    <section class="ph-toolbar">
+        <div class="ph-search-box">
+            <span class="ph-search-ico">🔍</span>
+            <input id="searchInput" type="search" placeholder="按名称或上传人筛选当前页照片…" autocomplete="off">
+        </div>
+        <div class="ph-tool-group">
+            <div class="ph-seg" id="densityGroup" role="group" aria-label="视图密度">
+                <button type="button" data-density="lg" title="大卡片视图">大</button>
+                <button type="button" data-density="md" class="active" title="标准视图">中</button>
+                <button type="button" data-density="sm" title="紧凑多图视图">小</button>
+            </div>
+            <button type="button" class="ph-btn ph-btn-ghost" id="batchToggleBtn">☑ 批量管理</button>
+            <button type="button" class="ph-btn ph-btn-ghost" id="refreshButton" title="刷新时间线">↻ 刷新</button>
+        </div>
+    </section>
+
+    <!-- 批量管理浮动操作条 -->
+    <section class="ph-batch-bar" id="batchBar" hidden>
+        <span id="batchCountText">已选 0 张照片</span>
+        <div class="ph-tool-group">
+            <button type="button" class="ph-btn ph-btn-soft" id="batchSelectAllBtn">全选本页</button>
+            <button type="button" class="ph-btn ph-btn-danger" id="batchDeleteBtn" disabled>🗑️ 删除选中</button>
+            <button type="button" class="ph-btn ph-btn-ghost" id="batchCancelBtn">完成</button>
+        </div>
+    </section>
+
+    <!-- 按拍摄年月自动分组的照片时间线 -->
+    <section id="gallery" class="ph-timeline" aria-live="polite"></section>
+
+    <div id="empty" class="ph-empty" hidden>
+        <div class="ph-empty-ico">🖼️</div>
+        <h3>相册还是空的</h3>
+        <p>点击右上角「上传照片」或直接把照片拖进页面，开启一家人的时光相册。</p>
+    </div>
+
+    <nav class="ph-pager" id="pagerBar">
+        <button id="prevButton" type="button" class="ph-btn ph-btn-ghost">◀ 上一页</button>
+        <span class="ph-page-label" id="pageLabel">1 / 1</span>
+        <button id="nextButton" type="button" class="ph-btn ph-btn-ghost">下一页 ▶</button>
+    </nav>
+</main>
+
+<!-- 沉浸式大图查看器（左右切换 + 滚轮/双指缩放 + 一键下载/改名/删除） -->
+<div id="viewer" class="ph-viewer" hidden>
+    <div class="ph-viewer-top">
+        <button id="closeViewer" type="button" class="ph-vbtn">✕ 关闭</button>
+        <div class="ph-viewer-title">
+            <strong id="viewerName">照片预览</strong>
+            <span id="viewerMeta"></span>
+        </div>
+        <span class="ph-viewer-index" id="viewerIndex">1 / 1</span>
+    </div>
+
+    <button id="viewerPrev" type="button" class="ph-viewer-nav prev" aria-label="上一张">‹</button>
+    <div id="stage" class="ph-stage">
+        <img id="originalImage" alt="高清原图" draggable="false">
+    </div>
+    <button id="viewerNext" type="button" class="ph-viewer-nav next" aria-label="下一张">›</button>
+
+    <div class="ph-viewer-bar">
+        <button id="viewerZoomOut" type="button" class="ph-vbtn" title="缩小">－</button>
+        <button id="viewerZoomReset" type="button" class="ph-vbtn" title="还原比例">100%</button>
+        <button id="viewerZoomIn" type="button" class="ph-vbtn" title="放大">＋</button>
+        <button id="viewerDownload" type="button" class="ph-vbtn">⬇ 下载原图</button>
+        <button id="viewerRename" type="button" class="ph-vbtn">✏️ 改名</button>
+        <button id="viewerDelete" type="button" class="ph-vbtn danger">🗑️ 删除</button>
+    </div>
+</div>
+
+<!-- 统一轻量化操作弹窗（替代浏览器原生 prompt / confirm） -->
+<div id="photoModal" class="ph-modal" hidden>
+    <div class="ph-modal-card" role="dialog" aria-modal="true">
+        <h3 id="modalTitle">提示</h3>
+        <p id="modalDesc" class="ph-modal-desc" hidden></p>
+        <input id="modalInput" class="ph-modal-input" type="text" maxlength="100" hidden>
+        <div class="ph-modal-actions">
+            <button type="button" class="ph-btn ph-btn-ghost" id="modalCancel">取消</button>
+            <button type="button" class="ph-btn ph-btn-primary" id="modalConfirm">确定</button>
+        </div>
+    </div>
+</div>
+
+<!-- 顶部轻量浮窗通知 -->
+<div id="photoToast" class="ph-toast" hidden></div>
+
+<script src="./js/photo-api.js"></script>
+<script src="./js/photo-uploader.js"></script>
+<script src="./js/photo-tasks.js"></script>
+<script src="./js/photo-modal.js"></script>
+<script src="./js/viewer-gesture.js"></script>
+<script src="./js/photo-viewer.js"></script>
+<script src="./js/photo-grid.js"></script>
+<script src="./js/photo-actions.js"></script>
+<script src="./js/photos.js"></script>
+</body>
+</html>

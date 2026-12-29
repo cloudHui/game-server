@@ -42,6 +42,11 @@ arpu:
 hub:
   root: ${HUB_ROOT:${user.dir}}
   table-config-dir: ${TABLE_CONFIG_DIR:config}
+  backup:
+    enabled: ${HUB_BACKUP_ENABLED:true}
+    dir: ${HUB_BACKUP_DIR:data/backups}
+    retain-count: ${HUB_BACKUP_RETAIN_COUNT:7}
+    cron: ${HUB_BACKUP_CRON:0 30 3 * * *}
 
 # 账号（与 Lobby 共用 data/lobby.db；Web 主鉴权）
 account:

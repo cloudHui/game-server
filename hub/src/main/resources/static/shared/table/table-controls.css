@@ -1,0 +1,119 @@
+/* ==========================================================================
+ * 棋牌立体操作按钮、中央提示特效条与精装结算弹窗样式
+ * 职责：强化出牌/吃碰杠胡/过牌等核心操作的辨识度与按压手感，升级结算卡片质感
+ * ========================================================================== */
+
+/* 操作按钮栏与立体拟物按键基础 */
+.action-bar {
+    gap: 12px;
+    align-items: center;
+}
+.action-btn {
+    padding: 10px 26px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .36);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+    transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+.action-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+    box-shadow: 0 8px 18px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.action-btn:active:not(:disabled) {
+    transform: translateY(1px) scale(.97);
+}
+.action-btn:disabled {
+    background: linear-gradient(135deg, #64748b, #475569) !important;
+    opacity: .6;
+    box-shadow: none;
+}
+
+/* 按动作语义区分色彩：主动作金/蓝、吃绿、碰靛、杠紫、胡/打红、过牌灰、提示橙 */
+.btn-prepare { background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff; }
+.btn-play,
+.btn-call,
+.btn-rob { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+.btn-hint { background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; }
+.btn-pass { background: linear-gradient(135deg, #475569, #334155); color: #e2e8f0; }
+.btn-discard { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+.btn-chi { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+.btn-peng { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: #fff; }
+.btn-gang { background: linear-gradient(135deg, #9333ea, #7e22ce); color: #fff; }
+.btn-hu {
+    background: linear-gradient(135deg, #f43f5e, #dc2626 55%, #f59e0b);
+    color: #fff;
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, .65), 0 6px 20px rgba(239, 68, 68, .55);
+}
+
+/* 中央大字提示特效胶囊 */
+.center-message {
+    padding: 10px 28px;
+    border-radius: 99px;
+    background: linear-gradient(135deg, rgba(15, 23, 42, .86), rgba(30, 41, 59, .86));
+    border: 1.5px solid rgba(251, 191, 36, .65);
+    color: #fde047;
+    font-size: 24px;
+    letter-spacing: 1px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .48);
+    backdrop-filter: blur(8px);
+    transform: translate(-50%, -50%) scale(.92);
+    transition: opacity .25s ease, transform .25s ease;
+}
+.center-message.show {
+    transform: translate(-50%, -50%) scale(1);
+}
+
+/* 精装结算弹窗 */
+.settle-overlay {
+    background: rgba(6, 15, 12, .72);
+    backdrop-filter: blur(6px);
+}
+.settle-panel {
+    width: min(460px, 92vw);
+    padding: 24px 22px 18px;
+    border-radius: 18px;
+    border: 2px solid rgba(245, 158, 11, .45);
+    background: linear-gradient(180deg, #fffdf7 0%, #fef9ed 100%);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+}
+.settle-panel h3 {
+    font-size: 22px;
+    font-weight: 800;
+    color: #14532d;
+    margin-bottom: 6px;
+}
+.settle-panel .meta {
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #fef3c7;
+    color: #92400e;
+    font-weight: 600;
+}
+.settle-panel .row {
+    padding: 9px 10px;
+    margin-bottom: 4px;
+    border-radius: 8px;
+    border-bottom: none;
+    background: rgba(15, 23, 42, .035);
+    font-size: 14px;
+    font-weight: 600;
+}
+.settle-panel button {
+    margin-top: 16px;
+    padding: 10px 30px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    font-size: 15px;
+    font-weight: 700;
+    box-shadow: 0 6px 16px rgba(22, 163, 74, .32);
+    transition: transform .12s, filter .12s;
+}
+.settle-panel button:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}

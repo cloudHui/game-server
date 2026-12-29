@@ -1,0 +1,36 @@
+/* ==========================================================================
+ * 通用翻面闪卡组件样式（由 LearnUi.flash 统一复用）
+ * ========================================================================== */
+
+/* 闪卡主卡片容器 */
+.fl-card {
+    min-height: 230px;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #fff, #f8fafc);
+    border: 2px solid #e2e8f0;
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+/* 闪卡正面大标题 */
+.fl-main { font-size: clamp(30px, 6vw, 56px); font-weight: 800; color: #0f172a; }
+
+/* 闪卡正面副标题（拼音、音标、出处等） */
+.fl-sub { font-size: 18px; color: var(--mc-accent, #2563eb); font-weight: 700; }
+
+/* 闪卡背面详解区域 */
+.fl-back { font-size: 16px; color: #334155; line-height: 1.65; max-width: 560px; }
+
+/* 长篇古诗文可滚动正文区域 */
+.fl-scroll {
+    max-height: 260px;
+    overflow-y: auto;
+    text-align: left;
+    line-height: 1.8;
+}

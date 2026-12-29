@@ -1,0 +1,18 @@
+{
+  "name": "家庭乐园 · 休闲与学习",
+  "short_name": "家庭乐园",
+  "description": "集幼小初三学段学习中心、家庭云相册、五款经典棋牌与休闲小游戏于一体",
+  "start_url": "./pages/lobby/index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./shared/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

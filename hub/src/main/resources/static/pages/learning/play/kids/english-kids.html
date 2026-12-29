@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>英语磨耳朵 · 启蒙乐园</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🐻 英语磨耳朵</h1>
+    <div class="mc-bar-right">
+        <select class="mc-select" id="themeSel" aria-label="选择英语主题"></select>
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="flash">🃏 看图跟读闪卡</button>
+        <button type="button" class="mc-tab" data-tab="quiz">👂 听音点图闯关</button>
+    </div>
+    <section class="mc-card" data-panel="flash" id="flashArea"></section>
+    <section class="mc-card" data-panel="quiz" id="quizArea" hidden></section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="english-kids.js"></script>
+</body>
+</html>

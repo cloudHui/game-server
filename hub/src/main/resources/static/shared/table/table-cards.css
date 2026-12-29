@@ -1,0 +1,133 @@
+/* ==========================================================================
+ * 棋牌拟真 3D 麻将牌、象牙质感扑克牌与胶囊式玩家座位卡样式
+ * 注意：严格保留原有 --mj-tile-w / --ddz-card-w 尺寸计算变量，不破坏任何防遮挡排版
+ * ========================================================================== */
+
+/* 胶囊式玩家座位信息卡 */
+.player-info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 5px 12px !important;
+    border-radius: 99px !important;
+    background: rgba(7, 24, 18, .68);
+    border: 1.5px solid rgba(255, 255, 255, .16) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, .28);
+    backdrop-filter: blur(8px);
+    font-size: 13px;
+}
+.player-info .name {
+    color: #fef08a;
+    font-weight: 700;
+    letter-spacing: .2px;
+}
+.player-info .tile-count,
+.player-info .card-count {
+    margin-left: 2px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, .14);
+    color: #f1f5f9;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+/* 当前轮次操作玩家：流光暖金呼吸边框 */
+.player-info.active {
+    background: rgba(34, 24, 8, .82);
+    border-color: #fbbf24 !important;
+    outline: none !important;
+    color: #fef3c7;
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, .28), 0 0 22px rgba(251, 191, 36, .68) !important;
+}
+
+/* 倒计时醒目胶囊 */
+.operation-countdown {
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: linear-gradient(135deg, #f97316, #dc2626);
+    box-shadow: 0 2px 8px rgba(220, 38, 38, .48);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 拟真 3D 麻将牌面与牌背 ---------- */
+.tile {
+    border-radius: 5px;
+    border: 1px solid #d6cbb3;
+    border-bottom: 3px solid #2b7a4b;
+    background: linear-gradient(180deg, #ffffff 0%, #faf4e6 78%, #ebe0c9 100%);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .92);
+    transition: transform .14s ease, box-shadow .14s ease, filter .14s ease;
+}
+.my-tiles .tile:not(.selected):hover {
+    transform: translateY(calc(var(--mj-tile-h, 44px) * -0.14));
+    box-shadow: 0 6px 12px rgba(0, 0, 0, .42), 0 0 0 1px rgba(251, 191, 36, .45);
+}
+.my-tiles .tile.selected {
+    border-color: #f59e0b;
+    border-bottom-color: #d97706;
+    box-shadow: 0 0 0 2px #fde047, 0 10px 20px rgba(251, 191, 36, .52), 0 4px 10px rgba(0, 0, 0, .45);
+}
+
+/* 弃牌池最后打出的牌：高亮金框 + 跳动金色指示小三角 */
+.discarded-area .tile.tile-latest {
+    overflow: visible;
+    box-shadow: 0 0 0 2.5px #fde047, 0 0 16px rgba(250, 204, 21, .72);
+}
+.discarded-area .tile.tile-latest::after {
+    content: "▼";
+    position: absolute;
+    left: 50%;
+    top: -15px;
+    transform: translateX(-50%);
+    color: #fde047;
+    font-size: 12px;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .85);
+    animation: tbl-latest-bob .75s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+@keyframes tbl-latest-bob {
+    from { transform: translate(-50%, 0); }
+    to { transform: translate(-50%, -4px); }
+}
+
+/* ---------- 拟真 3D 扑克牌面与牌背 ---------- */
+.card,
+.played-face {
+    border-radius: 7px;
+    border: 1px solid #d4d8e2;
+    box-shadow: 0 3px 9px rgba(0, 0, 0, .36), inset 0 1px 0 rgba(255, 255, 255, .95);
+    transition: transform .14s ease, box-shadow .14s ease;
+}
+.card-face {
+    background: linear-gradient(165deg, #ffffff 0%, #fafbff 75%, #f1f5f9 100%);
+}
+.my-cards .card.selected {
+    border-color: #f59e0b;
+    box-shadow: 0 0 0 2px #fde047, 0 12px 22px rgba(0, 0, 0, .44), 0 0 18px rgba(251, 191, 36, .48);
+}
+
+/* 精美深蓝斜纹扑克牌背 */
+.opponent-cards .card-back,
+.bottom-card-back {
+    border-radius: 6px;
+    border: 1.5px solid rgba(255, 255, 255, .75);
+    background:
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, .14) 0 2px, transparent 2px 6px),
+        linear-gradient(145deg, #1e3a8a, #1d4ed8 55%, #1e40af);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .38);
+}
+
+/* 扑克已选牌数量提示小徽章 */
+.selection-status {
+    margin-top: 4px;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background: rgba(15, 23, 42, .76);
+    border: 1px solid rgba(251, 191, 36, .4);
+    color: #fde68a;
+    font-size: 11.5px;
+    font-weight: 700;
+}

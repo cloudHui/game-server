@@ -1,0 +1,29 @@
+/* ==========================================================================
+ * 互动实验专用样式入口
+ * 拆分引入：描红与串珠 (trace.css) + 元素周期表 (periodic.css) + 通用实验画布与滑块
+ * ========================================================================== */
+@import url("trace.css");
+@import url("periodic.css");
+
+/* 通用交互画布（用于贴纸画板与初中函数图像画板） */
+.lk-canvas {
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+    border-radius: 14px;
+    background: #fff;
+    border: 2px solid #cbd5e1;
+    touch-action: none;
+    display: block;
+    margin: 0 auto;
+}
+
+/* 参数调节滑块行（用于物理实验与函数参数控制） */
+.ctrl-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 600;
+}
+.ctrl-line input[type="range"] { flex: 1; }

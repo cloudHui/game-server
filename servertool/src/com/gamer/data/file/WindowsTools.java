@@ -46,7 +46,6 @@ import javax.swing.tree.TreePath;
 
 import com.gamer.data.file.analysis.AuthTokenPanel;
 import com.gamer.data.file.client.download.ClientDownloader;
-import com.gamer.data.file.client.gd.ClientGdPanel;
 import com.gamer.data.file.cmd.CmdPanel;
 import com.gamer.data.file.config.ConfigFiles;
 import com.gamer.data.file.config.DbConfig;
@@ -608,7 +607,6 @@ public class WindowsTools extends JFrame {
 
         JPanel gdViewerPanel = gdPreviewModule.getView();
         rightTabbedPane.addTab("GD文件查看", gdViewerPanel);
-        rightTabbedPane.addTab(ClientGdPanel.TAB_TITLE, new ClientGdPanel(this::revealInDirectoryTree).getView());
 
         rightTabbedPane.addTab("数据库", new JPanel());
         rightTabbedPane.addTab("analysis", AuthTokenPanel.create());

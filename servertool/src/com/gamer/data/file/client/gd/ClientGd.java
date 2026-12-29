@@ -1,166 +1,102 @@
 package com.gamer.data.file.client.gd;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.RandomAccessFile;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Locale;
+import java.util.function.Consumer;
 
-import com.gamer.data.excel.diff.util.SvnChangedXlsxPuller;
-import com.gamer.data.excel.diff.util.SvnChangedXlsxPuller.ChangedXlsx;
 import com.gamer.data.file.config.PathConfig;
 import com.gamer.data.file.zip.ZipArchiveModule;
-import com.gamer.data.gdg.generate.XlsxGdParallelProcessor;
-import com.gamer.data.gdg.progress.GdProgressContext;
-import com.gamer.data.gdg.util.GdBatchResult;
 
 /**
- * 客户端使用 GD：SVN 差异、生成到 GD/data、整包覆盖 zip。
+ * 客户端 GD 同步：将本地 GD/data 整包覆盖到客户端 gddata.zip，并清理 LocalLow 旧 .gd。
  */
 public final class ClientGd {
 
     private ClientGd() {}
 
     /**
-     * svn status 收集变更 xlsx，再生成到 GD/data。
+     * 同步本地 GD 到客户端。
      *
-     * @param log
-     *            日志
-     * @return 无变更也成功；svn 失败则 false
+     * @param progress 进度回调，可为 null
+     * @return 同步结果摘要
+     * @throws IOException 目录缺失、文件被占用或压缩失败
      */
-    static boolean generate(ClientGdLog.Ui log) {
-        File excelDir = PathConfig.excelDir();
-        if (!excelDir.isDirectory()) {
-            log.line("Excel 目录不存在: " + excelDir.getAbsolutePath());
-            return false;
-        }
-        SvnChangedXlsxPuller.ChangedLoadResult load = SvnChangedXlsxPuller.loadChangedXlsx(excelDir, log::line);
-        if (!load.ok) {
-            log.line("svn status 失败: " + excelDir.getAbsolutePath());
-            return false;
-        }
-        List<ChangedXlsx> changed = load.files;
-        if (changed.isEmpty()) {
-            log.line("没有待生成的 Excel，跳过生成");
-            log.status("生成跳过");
-            return true;
-        }
-        log.line("待生成 " + changed.size() + " 个 Excel");
-        File gdDir = PathConfig.gdDataDir();
-        File limitDir = PathConfig.limitDir();
-        if (!gdDir.isDirectory()) {
-            log.line("服务器 GD 目录不存在: " + gdDir.getAbsolutePath());
-            return false;
-        }
-        if (!limitDir.isDirectory()) {
-            log.line("limit 目录不存在: " + limitDir.getAbsolutePath());
-            return false;
-        }
-        AtomicBoolean cancel = new AtomicBoolean(false);
-        int total = 0;
-        for (int i = 0; i < changed.size(); i++) {
-            File excel = changed.get(i).file;
-            log.status("生成中 " + (i + 1) + "/" + changed.size());
-            GdProgressContext ctx =
-                new GdProgressContext(i + 1, changed.size(), excel.getName(), ClientGdLog.progressLog(log));
-            GdBatchResult result = XlsxGdParallelProcessor.process(excel, ctx, cancel, limitDir, gdDir);
-            if (!result.isSuccess()) {
-                log.line("生成失败: " + excel.getName());
-                return false;
-            }
-            int n = result.getWrittenSheetNames().size();
-            total += n;
-            log.line("已生成 " + n + " 个 GD: " + excel.getName());
-        }
-        log.line("生成完成，共 " + total + " 个 GD");
-        log.status("生成完成");
-        return true;
-    }
-
-    /**
-     * GD/data 整包压成 gddata.zip。
-     *
-     * @param log
-     *            日志
-     * @return 成功
-     */
-    static boolean packZip(ClientGdLog.Ui log) {
+    public static Result sync(Consumer<String> progress) throws IOException {
         File src = PathConfig.gdDataDir();
         File zip = PathConfig.clientGdZip();
         if (!src.isDirectory()) {
-            log.line("服务器 GD 目录不存在: " + src.getAbsolutePath());
-            return false;
-        }
-        if (zip.isFile() && canNotWrite(zip, "客户端 zip", log)) {
-            return false;
+            throw new IOException("本地 GD 目录不存在：" + src.getAbsolutePath());
         }
         File zipDir = zip.getParentFile();
         if (zipDir != null && !zipDir.isDirectory()) {
-            log.line("zip 目录不存在: " + zipDir.getAbsolutePath());
-            return false;
+            throw new IOException("客户端 zip 目录不存在：" + zipDir.getAbsolutePath());
         }
-        try {
-            log.line("打包 " + src.getAbsolutePath() + " -> " + zip.getAbsolutePath());
-            int count = ZipArchiveModule.compressDirectory(src, zip, ZipArchiveModule.ZIP_CHARSET,
-                ClientGdLog.zipListener(log, new ZipArchiveModule.ProgressThrottle()));
-            log.line("已覆盖 zip，共 " + count + " 个文件");
-            log.status("覆盖客户端完成");
-            return true;
-        } catch (Exception e) {
-            log.line("覆盖客户端失败: " + e.getMessage());
-            return false;
+        if (zip.isFile()) {
+            ensureWritable(zip, "客户端 zip");
         }
+
+        report(progress, "正在打包本地 GD 到客户端 zip...");
+        int packed = ZipArchiveModule.compressDirectory(src, zip, ZipArchiveModule.ZIP_CHARSET, null);
+
+        report(progress, "正在清理 LocalLow 旧 GD...");
+        int deleted = cleanLocalLow();
+        return new Result(packed, deleted, zip);
     }
 
-    /**
-     * 删除 LocalLow 下全部 .gd。
-     *
-     * @param log
-     *            日志
-     * @return 成功
-     */
-    static boolean deleteLocalLow(ClientGdLog.Ui log) {
+    /** 清理客户端 LocalLow 目录下旧的 .gd 缓存文件。 */
+    private static int cleanLocalLow() throws IOException {
         File dir = PathConfig.clientLocalLowDataDir();
         if (!dir.isDirectory()) {
-            log.line("LocalLow 不存在: " + dir.getAbsolutePath());
-            return false;
+            return 0;
         }
-        List<File> gds = ClientGdLog.listGd(dir);
-        if (gds == null) {
-            log.line("无法列出 LocalLow: " + dir.getAbsolutePath());
-            return false;
+        File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".gd"));
+        if (files == null || files.length == 0) {
+            return 0;
         }
-        for (File file : gds) {
-            if (canNotWrite(file, "LocalLow " + file.getName(), log)) {
-                return false;
+        for (File f : files) {
+            ensureWritable(f, "LocalLow/" + f.getName());
+        }
+        int deleted = 0;
+        for (File f : files) {
+            if (!f.delete()) {
+                throw new IOException("无法删除 " + f.getName() + "，请关闭客户端后重试");
             }
+            deleted++;
         }
-        int failed = 0;
-        for (File file : gds) {
-            if (!file.delete()) {
-                log.line("删除失败: " + file.getAbsolutePath());
-                failed++;
-            }
-        }
-        log.line("共删除 " + (gds.size() - failed) + " 个 GD -> " + dir.getAbsolutePath());
-        if (failed > 0) {
-            log.line("另有 " + failed + " 个删除失败，请关闭客户端后重试");
-            return false;
-        }
-        log.status("删除 LocalLow GD 完成");
-        return true;
+        return deleted;
     }
 
-    private static boolean canNotWrite(File file, String label, ClientGdLog.Ui log) {
-        if (file == null || !file.isFile()) {
-            log.line(label + " 不存在: " + (file != null ? file.getAbsolutePath() : "null"));
-            return true;
-        }
+    /** 预检文件是否被客户端占用。 */
+    private static void ensureWritable(File file, String label) throws IOException {
         try (RandomAccessFile ignored = new RandomAccessFile(file, "rw")) {
-            return false;
-        } catch (Exception e) {
-            log.line(label + " 被占用，请关闭客户端后重试: " + file.getAbsolutePath());
-            log.line("  " + e.getMessage());
-            return true;
+            // 可读写，未被锁定
+        } catch (IOException e) {
+            throw new IOException(label + " 正在被占用，请关闭客户端后重试", e);
+        }
+    }
+
+    /** 发送进度文案。 */
+    private static void report(Consumer<String> progress, String msg) {
+        if (progress != null) {
+            progress.accept(msg);
+        }
+    }
+
+    /** 同步结果。 */
+    public static final class Result {
+        /** 打包写入 zip 的文件数。 */
+        public final int packed;
+        /** 清理的 LocalLow 旧 .gd 文件数。 */
+        public final int deleted;
+        /** 目标 zip 文件。 */
+        public final File zip;
+
+        Result(int packed, int deleted, File zip) {
+            this.packed = packed;
+            this.deleted = deleted;
+            this.zip = zip;
         }
     }
 }

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>休闲小游戏</title>
     <script src="../../shared/app-base.js"></script>
+    <script src="../../shared/mini-kit.js"></script>
     <link rel="stylesheet" href="../../shared/card-pager.css">
     <style>
         * {
@@ -149,7 +150,7 @@
     </style>
 </head>
 <body>
-<header><h1>休闲小游戏</h1><a class="back" href="../../pages/lobby/entertainment.html">返回娱乐</a></header>
+<header><h1>休闲小游戏</h1><div style="display:flex;gap:8px;align-items:center;"><button type="button" class="back" id="fsLobbyBtn" style="background:transparent;cursor:pointer;">⛶ 全屏</button><a class="back" href="../../pages/lobby/entertainment.html">返回娱乐</a></div></header>
 <main>
     <nav class="cat-bar" id="catBar" aria-label="游戏分类">
         <button type="button" class="cat-btn active" data-cat="all">全部</button>
@@ -516,6 +517,7 @@
 </main>
 <script>
     document.querySelector('a.back').href = appUrl('/pages/lobby/entertainment.html');
+    document.getElementById('fsLobbyBtn').onclick = function () { MiniKit.fullscreen(); };
 </script>
 <script src="../../shared/card-pager.js"></script>
 <script>

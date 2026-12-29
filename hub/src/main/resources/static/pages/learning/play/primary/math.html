@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小学数学馆 · 口算/24点/思维</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/lab.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🧮 小学数学馆</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="oral">⚡ 分级口算</button>
+        <button type="button" class="mc-tab" data-tab="p24">🃏 巧算 24 点</button>
+        <button type="button" class="mc-tab" data-tab="sym">🪞 轴对称与思维</button>
+    </div>
+
+    <section class="mc-card" data-panel="oral">
+        <div class="mc-row mb-sm">
+            <label for="gradeSel">选择年级：</label>
+            <select class="mc-soft" id="gradeSel">
+                <option value="1">一年级（20以内加减）</option>
+                <option value="2" selected>二年级（九九乘法）</option>
+                <option value="3">三年级（表内与拓展除法）</option>
+                <option value="4">四年级（两位数乘法）</option>
+                <option value="5">五六年级（小数加法）</option>
+            </select>
+        </div>
+        <div id="oralArea"></div>
+    </section>
+
+    <section class="mc-card" data-panel="p24" hidden>
+        <div class="bead-row mb-sm" id="cards24"></div>
+        <div class="mc-row mb-sm">
+            <input id="expr24" type="text" placeholder="输入算式如 (3+5)*(6-3)" class="lk-input">
+            <button type="button" class="mc-primary" id="btnCheck24">验算</button>
+            <button type="button" class="mc-soft" id="btnHint24">💡 看解法</button>
+            <button type="button" class="mc-soft" id="btnNew24">换一组牌</button>
+        </div>
+        <div class="lk-msg" id="msg24"></div>
+    </section>
+
+    <section data-panel="sym" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card">
+                <div class="qz-head"><strong>🪞 网格轴对称画板</strong><button type="button" class="mc-soft" id="btnNewSym">换图案</button></div>
+                <div class="lk-msg" id="symMsg"></div>
+                <div id="symGrid" class="lk-sym-grid"></div>
+            </div>
+            <div class="mc-card">
+                <strong class="lk-title-block">🐔🐰 鸡兔同笼直观演示</strong>
+                <div class="ctrl-line"><span>鸡的数量：</span><input type="range" id="chRange" min="1" max="8" value="4"></div>
+                <div class="ctrl-line mt-sm mb-sm"><span>兔的数量：</span><input type="range" id="rbRange" min="1" max="8" value="3"></div>
+                <div id="crVisual"></div>
+            </div>
+        </div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="math-24.js"></script>
+<script src="math-lab.js"></script>
+<script src="math.js"></script>
+</body>
+</html>

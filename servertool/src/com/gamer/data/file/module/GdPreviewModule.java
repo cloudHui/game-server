@@ -7,6 +7,7 @@ import java.awt.Component;
 import java.io.File;
 import java.util.List;
 
+import javax.swing.JButton;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -16,6 +17,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
+import com.gamer.data.file.client.gd.ClientGd;
 import com.gamer.data.ui.ViewUi;
 import com.gamer.data.file.utils.Const;
 import com.gamer.data.file.utils.SysFiles;
@@ -56,6 +58,9 @@ public final class GdPreviewModule {
 
     /** 文件及数据量说明。 */
     private final JLabel infoLabel = new JLabel("请打开 GD 文件或将 GD 文件拖放到窗口");
+
+    /** 同步本地 GD 到客户端按钮。 */
+    private JButton syncBtn;
 
     /** 表格模型。 */
     private DefaultTableModel tableModel = new DefaultTableModel();
@@ -176,11 +181,60 @@ public final class GdPreviewModule {
         table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
         JPanel toolPanel = new JPanel(new BorderLayout());
         toolPanel.setOpaque(false);
-        toolPanel.add(ViewUi.row(ViewUi.click("打开 GD", this::chooseFile)), BorderLayout.WEST);
+        syncBtn = ViewUi.primary(ViewUi.click("同步客户端 GD", this::syncClientGd));
+        syncBtn.setToolTipText("将本地 GD/data 整包覆盖到客户端 gddata.zip，并清理 LocalLow 旧 GD");
+        toolPanel.add(ViewUi.row(ViewUi.click("打开 GD", this::chooseFile), syncBtn), BorderLayout.WEST);
         toolPanel.add(infoLabel, BorderLayout.CENTER);
         view.add(toolPanel, BorderLayout.NORTH);
         view.add(ViewUi.card("GD 文件数据", ViewUi.scroll(table)), BorderLayout.CENTER);
         view.add(pagedRows.createPaginationPanel(), BorderLayout.SOUTH);
+    }
+
+    /**
+     * 后台同步本地 GD 到客户端：覆盖 gddata.zip 并清理 LocalLow 旧 .gd。
+     */
+    private void syncClientGd() {
+        syncBtn.setEnabled(false);
+        syncBtn.setText("同步中...");
+        final ClientGd.Result[] holder = new ClientGd.Result[1];
+        BackgroundTasks.start("sync-client-gd", () -> {
+            holder[0] = ClientGd.sync(msg -> ViewUi.edt(() -> infoLabel.setText(msg)));
+            return 0;
+        }, new BackgroundTasks.Listener() {
+            @Override
+            public void onStarted(long startMillis) {
+                ViewUi.edt(() -> infoLabel.setText("正在同步客户端 GD..."));
+            }
+
+            @Override
+            public void onSucceeded(int resultCode, long endMillis) {
+                ViewUi.edt(() -> {
+                    ClientGd.Result r = holder[0];
+                    String msg = String.format("同步客户端 GD 完成：覆盖 %d 个文件，清理 %d 个 LocalLow GD",
+                        r.packed, r.deleted);
+                    infoLabel.setText(msg);
+                    JOptionPane.showMessageDialog(owner, msg + "\n目标：" + r.zip.getAbsolutePath(),
+                        "同步成功", JOptionPane.INFORMATION_MESSAGE);
+                });
+            }
+
+            @Override
+            public void onFailed(Exception error, long endMillis) {
+                ViewUi.edt(() -> {
+                    String msg = "同步客户端 GD 失败：" + error.getMessage();
+                    infoLabel.setText(msg);
+                    JOptionPane.showMessageDialog(owner, msg, "同步失败", JOptionPane.ERROR_MESSAGE);
+                });
+            }
+
+            @Override
+            public void onFinished() {
+                ViewUi.edt(() -> {
+                    syncBtn.setText("同步客户端 GD");
+                    syncBtn.setEnabled(true);
+                });
+            }
+        });
     }
 
     /**

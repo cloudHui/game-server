@@ -1,0 +1,30 @@
+/* ==========================================================================
+ * 化学元素周期表交互网格与分类配色样式
+ * ========================================================================== */
+
+/* 周期表紧凑自适应网格 */
+.pt-grid {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(38px, 1fr));
+    gap: 5px;
+    width: 100%;
+}
+
+/* 单个元素卡片 */
+.pt-cell {
+    padding: 6px 3px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    text-align: center;
+    cursor: pointer;
+    font-size: 12px;
+}
+.pt-cell b { display: block; font-size: 16px; color: #0f172a; }
+.pt-cell small { display: block; font-size: 10px; color: #64748b; }
+
+/* 选中态与三大元素类别底色 */
+.pt-cell.active { border-color: #4f46e5; background: #e0e7ff; }
+.pt-cell.metal { background: #eff6ff; }
+.pt-cell.nonmetal { background: #fef9c3; }
+.pt-cell.noble { background: #f3e8ff; }

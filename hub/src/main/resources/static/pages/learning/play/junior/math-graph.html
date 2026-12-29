@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>初中数学 · 函数图像实验室</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/lab.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>📈 初中数学 · 函数与方程</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="graph">📈 函数图像画板</button>
+        <button type="button" class="mc-tab" data-tab="quiz">🧮 方程与勾股自测</button>
+    </div>
+
+    <section class="mc-card" data-panel="graph">
+        <div class="lk-split">
+            <canvas class="lk-canvas" id="fnCanvas" width="520" height="380"></canvas>
+            <div class="lk-col">
+                <select class="mc-soft" id="fnType" aria-label="选择函数类型">
+                    <option value="quad" selected>二次函数 y = ax² + bx + c</option>
+                    <option value="linear">一次函数 y = kx + b</option>
+                    <option value="inv">反比例函数 y = k / x</option>
+                </select>
+                <div class="qz-prompt" style="margin:0;">
+                    <div class="qz-big" id="fnFormula" style="font-size:22px;">y = x²</div>
+                    <div class="qz-sub" id="fnProps"></div>
+                </div>
+                <div class="ctrl-line"><span>参数 a / k = <strong id="vA">1</strong></span><input type="range" id="pA" min="-4" max="4" step="0.5" value="1"></div>
+                <div class="ctrl-line"><span>参数 b = <strong id="vB">0</strong></span><input type="range" id="pB" min="-5" max="5" step="0.5" value="0"></div>
+                <div class="ctrl-line"><span>参数 c = <strong id="vC">0</strong></span><input type="range" id="pC" min="-5" max="5" step="0.5" value="0"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mc-card" data-panel="quiz" id="eqQuiz" hidden></section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="math-graph.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+/* ==========================================================================
+ * 成长学习乐园公共基础样式入口
+ * 拆分引入：主题配色 (theme.css) + 通用布局 (layout.css) + 首页三学段切换条
+ * ========================================================================== */
+@import url("theme.css");
+@import url("layout.css");
+
+/* 首页顶部三学段切换栏（启蒙 / 小学 / 初中） */
+.stage-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    background: rgba(255, 255, 255, .92);
+    padding: 6px;
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, .07);
+}
+
+/* 单个学段切换按钮 */
+.stage-tab {
+    padding: 12px 10px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: #475569;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform .12s, background .15s, color .15s;
+}
+.stage-tab small { display: block; font-size: 12px; font-weight: 500; opacity: .82; margin-top: 2px; }
+
+/* 当前选中学段高亮态 */
+.stage-tab.active {
+    background: var(--mc-accent, #ec4899);
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, .16);
+}

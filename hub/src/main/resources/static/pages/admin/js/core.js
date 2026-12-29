@@ -50,6 +50,7 @@
         records: { title: '战绩 / 回放记录', parent: '游戏运营', icon: '📜' },
         arena: { title: '剑气除魔运营', parent: '游戏运营', icon: '⚔️' },
         photos: { title: '图片资源管理', parent: '系统工具箱', icon: '🖼️' },
+        backups: { title: '全站数据备份', parent: '系统工具箱', icon: '💾' },
         sequence: { title: '序列均值分析', parent: '系统工具箱', icon: '🎯', isIframe: true, url: './sequence.html' },
         terminal: { title: '服务器终端', parent: '系统工具箱', icon: '💻', isIframe: true, url: './terminal.html' },
         learning: { title: '学习管理中心', parent: '系统工具箱', icon: '📚', isIframe: true, url: '../learning/admin.html' }
@@ -129,6 +130,7 @@
             tables: w.loadTables,
             records: w.loadReplays,
             photos: w.loadPhotoAdmin,
+            backups: w.loadBackupAdmin,
             metrics: w.loadMetrics,
             invites: w.loadInvites
         };
@@ -186,6 +188,7 @@
                 tables: w.loadTables,
                 records: w.loadReplays,
                 photos: w.loadPhotoAdmin,
+                backups: w.loadBackupAdmin,
                 metrics: w.loadMetrics,
                 invites: w.loadInvites
             };

@@ -1,0 +1,60 @@
+/* ==========================================================================
+ * 通用选择题与闯关组件样式（由 LearnUi.quiz 统一复用）
+ * ========================================================================== */
+
+/* 答题区顶栏：统计答对题数与操作按钮 */
+.qz-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+/* 题干展示盒 */
+.qz-prompt {
+    text-align: center;
+    padding: 14px 10px;
+    border-radius: 14px;
+    background: #f8fafc;
+    margin-bottom: 12px;
+}
+.qz-big { font-size: clamp(20px, 3vw, 32px); font-weight: 800; color: #0f172a; line-height: 1.35; word-break: break-word; }
+.lk-split .qz-big { font-size: clamp(18px, 2vw, 24px); }
+.qz-sub { font-size: 14px; color: #64748b; margin-top: 6px; }
+
+/* 选项网格布局：默认 2 列，支持 3 列与宽屏 4 列 */
+.qz-opts {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+.qz-opts.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.qz-opts.cols-4 { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 720px) {
+    .qz-opts.cols-4 { grid-template-columns: repeat(4, 1fr); }
+}
+
+/* 单个选项按钮及答对/答错反馈态 */
+.qz-opt {
+    min-height: 68px;
+    padding: 12px 10px;
+    border: 2px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    color: #1e293b;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: transform .1s, border-color .15s, background .15s;
+}
+.qz-opt:hover { border-color: var(--mc-accent, #2563eb); }
+.qz-opt:active { transform: scale(.97); }
+.qz-opt.good { border-color: #22c55e; background: #dcfce7; color: #166534; }
+.qz-opt.bad { border-color: #f97316; background: #ffedd5; color: #9a3412; }

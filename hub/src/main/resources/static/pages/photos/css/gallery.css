@@ -1,0 +1,98 @@
+/* ==========================================================================
+ * 按月分组时间线与纯享照片墙卡片样式
+ * 拆分引入：批量条、空态与弹窗 (modal.css)
+ * ========================================================================== */
+@import url("modal.css");
+
+/* 按年月分组的时间线区块 */
+.ph-timeline { display: flex; flex-direction: column; gap: 22px; }
+.ph-group-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; }
+.ph-group-head h2 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ph-ink); }
+.ph-group-head span { font-size: 12.5px; color: var(--ph-muted); }
+
+/* 三档自适应照片墙网格（默认标准中图） */
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.ph-timeline.density-lg .ph-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+.ph-timeline.density-sm .ph-grid { grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+
+/* 纯享圆角照片卡片 */
+.ph-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--ph-radius);
+    background: var(--ph-surface);
+    border: 2px solid transparent;
+    box-shadow: var(--ph-shadow);
+    cursor: pointer;
+    transition: transform .16s, box-shadow .16s, border-color .16s;
+}
+.ph-card:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(15, 23, 42, .12); }
+.ph-card.selected { border-color: var(--ph-primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, .2); }
+
+/* 正方形满幅缩略图容器 */
+.ph-thumb-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; background: #e2e8f0; }
+.ph-thumb-wrap img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
+.ph-card:hover .ph-thumb-wrap img { transform: scale(1.04); }
+
+/* 右上角悬浮轻量快捷操作按钮（桌面端悬停显现，触屏常驻） */
+.ph-card-ops { position: absolute; top: 8px; right: 8px; display: flex; gap: 5px; opacity: 0; transition: opacity .16s; }
+.ph-card:hover .ph-card-ops,
+.ph-card:focus-within .ph-card-ops { opacity: 1; }
+.ph-icon-btn {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, .68);
+    color: #fff;
+    font-size: 13px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+}
+.ph-icon-btn:hover { background: var(--ph-primary); }
+.ph-icon-btn.danger:hover { background: var(--ph-danger); }
+
+/* 批量模式左上角勾选徽章 */
+.ph-check {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    background: rgba(15, 23, 42, .45);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    display: none;
+    place-items: center;
+}
+.ph-timeline.batch-mode .ph-check { display: grid; }
+.ph-timeline.batch-mode .ph-card-ops { display: none; }
+.ph-card.selected .ph-check { background: var(--ph-primary); border-color: #fff; }
+
+/* 卡片底部极简信息栏 */
+.ph-caption { padding: 9px 11px; }
+.ph-caption-name {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ph-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ph-caption-meta { margin-top: 3px; font-size: 11.5px; color: var(--ph-muted); display: flex; justify-content: space-between; gap: 6px; }
+.ph-timeline.density-sm .ph-caption { padding: 6px 8px; }
+.ph-timeline.density-sm .ph-caption-meta { display: none; }
+
+/* 手机端触屏默认显示快捷操作并收紧间距 */
+@media (max-width: 720px) {
+    .ph-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .ph-timeline.density-lg .ph-grid { grid-template-columns: 1fr; }
+    .ph-timeline.density-sm .ph-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .ph-card-ops { opacity: 1; }
+}

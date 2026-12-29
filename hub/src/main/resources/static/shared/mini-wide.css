@@ -1,0 +1,32 @@
+/* 电脑宽屏与一键全屏适配（拆分独立文件，由 mini-common.css 自动引入，全站游戏与学习页复用） */
+
+/* 桌面宽屏：通过提高 --mc-max 放宽默认 680px 容器，避免电脑大屏两侧大片留白 */
+@media (min-width: 960px) {
+    :root {
+        --mc-max: min(1140px, 94vw);
+    }
+    body .mc-bar, body .topbar {
+        padding: 10px 24px;
+    }
+    body .mc-bar h1, body .topbar h1 {
+        font-size: 20px;
+    }
+}
+
+/* 全屏模式：一屏铺满、紧凑顶栏，防止孩子误点浏览器地址栏 */
+:fullscreen, :-webkit-full-screen {
+    --mc-max: min(1240px, 96vw);
+}
+:fullscreen body, :-webkit-full-screen body {
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+:fullscreen .mc-bar, :fullscreen .topbar,
+:-webkit-full-screen .mc-bar, :-webkit-full-screen .topbar {
+    padding: 8px 20px;
+}
+
+/* 通用全屏切换按钮微调 */
+.mc-fs-btn {
+    white-space: nowrap;
+}

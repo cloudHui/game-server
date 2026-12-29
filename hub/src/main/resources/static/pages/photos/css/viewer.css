@@ -1,0 +1,138 @@
+/* ==========================================================================
+ * 沉浸式黑底高清大图查看器样式（左右切换箭头、毛玻璃顶/底栏、手势缩放）
+ * ========================================================================== */
+
+.ph-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 5000;
+    color: #fff;
+    background: rgba(8, 10, 18, .96);
+    overscroll-behavior: none;
+}
+.ph-viewer[hidden] { display: none; }
+
+/* 顶部信息与关闭栏 */
+.ph-viewer-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, .72), transparent);
+}
+.ph-viewer-title {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
+}
+.ph-viewer-title strong {
+    display: block;
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.ph-viewer-title span {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, .74);
+}
+.ph-viewer-index {
+    min-width: 58px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, .85);
+}
+
+/* 居中图片缩放舞台 */
+.ph-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: none;
+}
+.ph-stage img {
+    display: block;
+    max-width: 92vw;
+    max-height: 82vh;
+    user-select: none;
+    -webkit-user-drag: none;
+    transform-origin: center;
+    will-change: transform;
+    transition: transform .16s ease-out;
+}
+.ph-stage.is-gesturing img { transition: none; }
+
+/* 左右切图悬浮大按钮 */
+.ph-viewer-nav {
+    position: absolute;
+    top: 50%;
+    z-index: 3;
+    transform: translateY(-50%);
+    width: 48px;
+    height: 68px;
+    border: none;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+    font-size: 32px;
+    line-height: 1;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: background .15s;
+}
+.ph-viewer-nav:hover:not(:disabled) { background: rgba(255, 255, 255, .28); }
+.ph-viewer-nav:disabled { opacity: .22; cursor: default; }
+.ph-viewer-nav.prev { left: 16px; }
+.ph-viewer-nav.next { right: 16px; }
+
+/* 底部毛玻璃工具条（缩放、下载原图、改名、删除） */
+.ph-viewer-bar {
+    position: absolute;
+    left: 50%;
+    bottom: max(18px, env(safe-area-inset-bottom));
+    z-index: 3;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 14px;
+    background: rgba(15, 23, 42, .72);
+    border: 1px solid rgba(255, 255, 255, .14);
+    backdrop-filter: blur(12px);
+    max-width: calc(100vw - 24px);
+    overflow-x: auto;
+}
+.ph-vbtn {
+    height: 34px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .12);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background .15s;
+}
+.ph-vbtn:hover { background: rgba(255, 255, 255, .24); }
+.ph-vbtn.danger:hover { background: rgba(220, 38, 38, .85); }
+
+@media (max-width: 720px) {
+    .ph-viewer-nav { width: 38px; height: 54px; font-size: 26px; }
+    .ph-viewer-nav.prev { left: 8px; }
+    .ph-viewer-nav.next { right: 8px; }
+}

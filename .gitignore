@@ -15,3 +15,5 @@ legacy/lobby/data/
 **/.codex/
 */bin
 .vscode/settings.json
+servertool/work-vault/*.key
+servertool/work-vault/*.pass

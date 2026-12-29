@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>初中语文 · 128古诗文与文言实词</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>📖 初中语文 · 古诗文与文言</h1>
+    <div class="mc-bar-right">
+        <select class="mc-select" id="cnGrade" aria-label="筛选初中年级">
+            <option value="all">全部 7–9 年级 (128篇)</option>
+            <option value="7">七年级必背</option>
+            <option value="8">八年级必背</option>
+            <option value="9">九年级必背</option>
+        </select>
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="quotes">📜 古诗文诵读与名句默写</button>
+        <button type="button" class="mc-tab" data-tab="classical">📚 60 文言实词虚词</button>
+    </div>
+    <section data-panel="quotes" class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="poemFlash"></div>
+            <div class="mc-card" id="quoteQuiz"></div>
+        </div>
+    </section>
+    <section data-panel="classical" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="clsFlash"></div>
+            <div class="mc-card" id="clsQuiz"></div>
+        </div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="chinese.js"></script>
+</body>
+</html>

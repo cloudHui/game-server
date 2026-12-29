@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>地理与科学实验 · 小学全科</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/lab.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🗺️ 地理与科学实验馆</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="china">🗺️ 中国 34 省市</button>
+        <button type="button" class="mc-tab" data-tab="world">🌍 世界国家首都</button>
+        <button type="button" class="mc-tab" data-tab="solar">🪐 太阳系行星</button>
+        <button type="button" class="mc-tab" data-tab="circuit">💡 电路与科学问答</button>
+    </div>
+
+    <section data-panel="china" class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="chinaFlash"></div>
+            <div class="mc-card" id="chinaQuiz"></div>
+        </div>
+    </section>
+
+    <section data-panel="world" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="worldFlash"></div>
+            <div class="mc-card" id="worldQuiz"></div>
+        </div>
+    </section>
+
+    <section class="mc-card" data-panel="solar" hidden>
+        <div class="qz-prompt" id="solarInfo"></div>
+        <div class="mc-row" id="solarRow"></div>
+    </section>
+
+    <section data-panel="circuit" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card">
+                <strong class="lk-title-block">💡 串并联电路开关实验</strong>
+                <div class="mc-row mb-sm">
+                    <select class="mc-soft" id="cirMode" aria-label="电路连接方式">
+                        <option value="series">串联电路</option>
+                        <option value="parallel">并联电路</option>
+                    </select>
+                    <label class="mc-soft"><input type="checkbox" id="swMain" checked> 总开关</label>
+                    <label class="mc-soft"><input type="checkbox" id="sw1" checked> 开关1</label>
+                    <label class="mc-soft"><input type="checkbox" id="sw2" checked> 开关2</label>
+                </div>
+                <div id="cirStage"></div>
+            </div>
+            <div class="mc-card" id="sciQuiz"></div>
+        </div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="geo-panel.js"></script>
+<script src="science-lab.js"></script>
+<script src="china-science.js"></script>
+</body>
+</html>

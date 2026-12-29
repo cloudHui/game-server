@@ -8,7 +8,12 @@
     <link rel="stylesheet" href="../../../shared/game-landscape.css">
     <link rel="stylesheet" href="../../../shared/poker-card.css">
     <link rel="stylesheet" href="../../../shared/poker-table.css">
+    <link rel="stylesheet" href="../../../shared/table/table-skin.css">
     <script src="../../../shared/app-base.js"></script>
+    <script src="../../../shared/mini-sound.js"></script>
+    <script src="../../../shared/mini-kit.js"></script>
+    <script src="../../../shared/table/table-sound.js"></script>
+    <script src="../../../shared/table/table-ux.js"></script>
     <script src="../../../shared/room-config.js"></script>
     <script src="../../../shared/game-table.js"></script>
     <script src="../../../shared/game-landscape.js"></script>
@@ -26,7 +31,7 @@
         <span id="multipleInfo">当前倍数 ×1</span>
         <button class="back-btn" id="refreshTableBtn" onclick="refreshTable()">刷新牌桌</button>
         <button class="back-btn" onclick="backToLobby()">返回房间列表</button>
-        <button class="back-btn" onclick="exitRoom()" style="margin-left:8px;background:rgba(198,40,40,0.85);">
+        <button class="back-btn btn-exit-room" onclick="exitRoom()">
             退出房间
         </button>
         <button class="back-btn" id="previousHandBtn" onclick="showPreviousHand()" hidden>上一手</button>

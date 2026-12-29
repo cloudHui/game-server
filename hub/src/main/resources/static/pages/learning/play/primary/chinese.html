@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>小学语文馆 · 拼音/79古诗/成语歇后语</title>
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>📜 小学语文馆</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="pinyin">🔤 拼音拼读工坊</button>
+        <button type="button" class="mc-tab" data-tab="poem">📜 部编 79 首必背古诗</button>
+        <button type="button" class="mc-tab" data-tab="idiom">📖 218 成语与歇后语</button>
+    </div>
+
+    <section class="mc-card" data-panel="pinyin">
+        <div class="qz-prompt" id="pyResult"></div>
+        <div class="mc-row mb-sm">
+            <button type="button" class="lk-speak" id="pySpeak">🔊 读出发音</button>
+        </div>
+        <p class="mc-tip mb-sm">点选声母：</p>
+        <div class="mc-row mb-sm" id="pyIni"></div>
+        <p class="mc-tip mb-sm">点选韵母：</p>
+        <div class="mc-row" id="pyFin"></div>
+    </section>
+
+    <section data-panel="poem" hidden class="lk-full">
+        <div class="mc-row mb-sm">
+            <label for="poemGrade">按年级筛选：</label>
+            <select class="mc-soft" id="poemGrade">
+                <option value="all">全部 79 首必背古诗</option>
+                <option value="1-2">一二年级必背</option>
+                <option value="3-4">三四年级必背</option>
+                <option value="5-6">五六年级必背</option>
+            </select>
+        </div>
+        <div class="lk-split even">
+            <div class="mc-card" id="poemFlash"></div>
+            <div class="mc-card" id="poemQuiz"></div>
+        </div>
+    </section>
+
+    <section data-panel="idiom" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="idiomFlash"></div>
+            <div class="mc-card" id="riddleQuiz"></div>
+        </div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="pinyin-lab.js"></script>
+<script src="chinese.js"></script>
+</body>
+</html>

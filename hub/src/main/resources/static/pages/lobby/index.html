@@ -4,16 +4,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>大厅</title>
+    <meta name="theme-color" content="#2563eb">
+    <title>家庭乐园 · 大厅</title>
+    <link rel="manifest" href="../../manifest.json">
+    <link rel="icon" type="image/svg+xml" href="../../shared/app-icon.svg">
     <script src="../../shared/app-base.js"></script>
-    <link rel="stylesheet" href="../../shared/lobby-home.css?v=20261029-1">
+    <link rel="stylesheet" href="../../shared/lobby-home.css?v=20261229-1">
     <link rel="stylesheet" href="../../shared/card-pager.css">
     <link rel="stylesheet" href="../../shared/theme.css">
 </head>
 
 <body class="page-theme">
     <header>
-        <h1>大厅</h1>
+        <h1>🏠 家庭乐园</h1>
         <div class="user-actions">
             <span id="userDisplay"></span>
             <a class="header-btn" href="../../pages/admin/replays.html">我的回放</a>
@@ -25,7 +28,7 @@
         <div class="welcome">
             <div>
                 <h2>欢迎回来，<span id="welcomeName">玩家</span></h2>
-                <p>先选大类：娱乐玩牌与小游戏；学习专区已接入家庭课堂。</p>
+                <p>娱乐牌桌、三学段学习乐园与家庭云相册一站直达，支持电脑全屏与手机添加到主屏幕。</p>
             </div>
             <a class="admin-link" href="../../pages/admin/admin.html" id="adminLink" style="display:none">管理后台 →</a>
         </div>
@@ -33,30 +36,33 @@
             <article class="game-card ent">
                 <div>
                     <div class="game-icon">🎮</div>
-                    <h3>娱乐</h3>
-                    <p>牌类（斗地主 / 跑得快 / 拖拉机 / 牛牛）、麻将、休闲小游戏。</p>
+                    <h3>娱乐中心</h3>
+                    <p>斗地主、跑得快、拖拉机、牛牛、麻将人机/联机牌桌，12+ 益智小游戏与剑气除魔。</p>
                 </div>
                 <a class="game-btn ent" href="../lobby/entertainment.html">进入娱乐</a>
             </article>
             <article class="game-card learn">
                 <div>
                     <div class="game-icon">📚</div>
-                    <h3>学习</h3>
-                    <p>识字、算术、错题、统计与学习资源。</p>
+                    <h3>成长学习乐园</h3>
+                    <p>覆盖 3–6 岁启蒙、小学 1–6 年级与初中 7–9 年级全科，离线题库 + 语音朗读 + 云端跨端同步。</p>
+                    <p id="lobbyLearnStat" style="margin-top:8px;font-size:12px;color:#2563eb;font-weight:600;" hidden></p>
                 </div>
                 <a class="game-btn learn" href="../learning/index.html">进入学习</a>
             </article>
             <article class="game-card photos">
                 <div>
                     <div class="game-icon">🖼️</div>
-                    <h3>图片库</h3>
-                    <p>上传、整理并按拍摄时间浏览家庭照片。</p>
+                    <h3>家庭云相册</h3>
+                    <p>按拍摄月份时间线整理、拖拽/粘贴即传、同图秒传去重、沉浸式缩放预览与批量管理。</p>
+                    <p id="lobbyPhotoStat" style="margin-top:8px;font-size:12px;color:#0f766e;font-weight:600;" hidden></p>
                 </div>
-                <a class="game-btn photos" href="../photos/index.html">进入图片库</a>
+                <a class="game-btn photos" href="../photos/index.html">进入云相册</a>
             </article>
         </section>
     </main>
     <script src="./session.js"></script>
+    <script src="./summary.js"></script>
     <script src="../../shared/card-pager.js"></script>
 </body>
 
