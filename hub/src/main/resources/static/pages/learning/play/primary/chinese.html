@@ -25,6 +25,7 @@
         <button type="button" class="mc-tab active" data-tab="pinyin">🔤 拼音拼读工坊</button>
         <button type="button" class="mc-tab" data-tab="poem">📜 部编 79 首必背古诗</button>
         <button type="button" class="mc-tab" data-tab="idiom">📖 218 成语与歇后语</button>
+        <button type="button" class="mc-tab" data-tab="words">✍️ 字词与病句 (120题)</button>
     </div>
 
     <section class="mc-card" data-panel="pinyin">
@@ -60,11 +61,14 @@
             <div class="mc-card" id="riddleQuiz"></div>
         </div>
     </section>
+
+    <section class="mc-card" data-panel="words" id="cnWordsArea" hidden></section>
 </main>
 <script src="../../js/learn-kit.js"></script>
 <script src="../../js/learn-store.js"></script>
 <script src="../../js/learn-sync.js"></script>
 <script src="../../js/learn-ui.js"></script>
+<script src="../../js/bank-runner.js"></script>
 <script src="pinyin-lab.js"></script>
 <script src="chinese.js"></script>
 </body>

@@ -12,6 +12,8 @@
     var DONE_COUNT_KEY = 'learn_done_v2';
     /** 本地缓存键：每日练习打卡次数映射表（yyyy-MM-dd -> count） */
     var DAILY_COUNT_KEY = 'learn_daily_v2';
+    /** 本地缓存键：家长自定义听写与题单列表（JSON 数组） */
+    var CUSTOM_DECKS_KEY = 'learn_decks_v2';
     /** 本地缓存键：语音静音标记（'1' 表示静音，'0' 表示开启） */
     var VOICE_MUTE_KEY = 'learn_mute_v2';
     /** 错题本最多保留的条数，避免本地缓存无限膨胀 */
@@ -55,10 +57,11 @@
     /**
      * 若云同步模块已挂载则触发防抖上报
      * @param {boolean} [replaceWrongs=false] 是否包含错题删除操作
+     * @param {boolean} [replaceDecks=false] 是否包含家长题单编辑/删除操作
      */
-    function triggerSync(replaceWrongs) {
+    function triggerSync(replaceWrongs, replaceDecks) {
         if (win.LearnSync && typeof win.LearnSync.schedulePush === 'function') {
-            win.LearnSync.schedulePush(!!replaceWrongs);
+            win.LearnSync.schedulePush(!!replaceWrongs, !!replaceDecks);
         }
     }
 
@@ -183,26 +186,45 @@
     }
 
     /**
+     * 读取本机与云端同步的家长自定义听写题单列表
+     * @returns {Array<Object>} 自定义题单数组
+     */
+    function getDecks() {
+        return readJson(CUSTOM_DECKS_KEY, []);
+    }
+
+    /**
+     * 保存家长自定义听写题单列表并立即触发云端覆盖同步
+     * @param {Array<Object>} decks 题单数组
+     */
+    function saveDecks(decks) {
+        writeJson(CUSTOM_DECKS_KEY, Array.isArray(decks) ? decks : []);
+        triggerSync(false, true);
+    }
+
+    /**
      * 导出当前完整学习快照供 LearnSync 上传云端合并
-     * @returns {{done: Object, wrongs: Array, daily: Object}} 快照对象
+     * @returns {{done: Object, wrongs: Array, daily: Object, decks: Array}} 快照对象
      */
     function getSnapshot() {
         return {
             done: readJson(DONE_COUNT_KEY, {}),
             wrongs: readJson(WRONG_BOOK_KEY, []),
-            daily: readJson(DAILY_COUNT_KEY, {})
+            daily: readJson(DAILY_COUNT_KEY, {}),
+            decks: readJson(CUSTOM_DECKS_KEY, [])
         };
     }
 
     /**
      * 将云端合并后的最新快照写回本机缓存
-     * @param {Object} cloudData 服务端返回的合并数据 {done, wrongs, daily}
+     * @param {Object} cloudData 服务端返回的合并数据 {done, wrongs, daily, decks}
      */
     function applyCloudSnapshot(cloudData) {
         if (!cloudData || typeof cloudData !== 'object') return;
         if (cloudData.done && typeof cloudData.done === 'object') writeJson(DONE_COUNT_KEY, cloudData.done);
         if (Array.isArray(cloudData.wrongs)) writeJson(WRONG_BOOK_KEY, cloudData.wrongs);
         if (cloudData.daily && typeof cloudData.daily === 'object') writeJson(DAILY_COUNT_KEY, cloudData.daily);
+        if (Array.isArray(cloudData.decks)) writeJson(CUSTOM_DECKS_KEY, cloudData.decks);
     }
 
     /**
@@ -232,6 +254,8 @@
         addWrong: addWrong,
         getWrongs: getWrongs,
         removeWrong: removeWrong,
+        getDecks: getDecks,
+        saveDecks: saveDecks,
         getSnapshot: getSnapshot,
         applyCloudSnapshot: applyCloudSnapshot,
         cheer: cheer

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>绘本故事与国学儿歌 · 启蒙乐园</title>
+    <link rel="icon" type="image/svg+xml" href="../../../../shared/app-icon.svg">
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>📖 绘本故事与儿歌国学</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="story">📖 睡前听读故事 (36篇)</button>
+        <button type="button" class="mc-tab" data-tab="rhyme">🎵 儿歌与国学磨耳朵 (36篇)</button>
+    </div>
+
+    <section class="mc-card">
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="catSel" aria-label="按主题筛选"></select>
+            <select class="mc-soft" id="itemSel" aria-label="选择篇目"></select>
+            <button type="button" class="mc-primary" id="btnReadAll">▶ 一键连读</button>
+            <button type="button" class="mc-soft" id="btnStopRead">⏹ 停止</button>
+            <button type="button" class="mc-soft" id="btnNextItem">下一篇 ▶</button>
+        </div>
+
+        <div class="qz-prompt" id="titleBox"></div>
+        <div id="linesBox" class="lk-list mb-sm"></div>
+        <div id="moralBox" class="lk-msg ok mb-sm" hidden></div>
+        <div id="qaBox" hidden></div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="story-rhyme.js"></script>
+</body>
+</html>

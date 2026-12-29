@@ -118,4 +118,15 @@
         renderPoems();
     });
     initIdiomsAndRiddles();
+
+    // 挂载 120 题小学字词与病句专项题库（易错字/多音字/近反义词/修辞病句）
+    LearnKit.loadData('primary/cn-words.json').then(function (items) {
+        BankRunner.mountChoiceBank(getEl('cnWordsArea'), {
+            stage: 'primary',
+            subject: '小学字词语法',
+            items: items || [],
+            cols: 2,
+            allLabel: '全部字词与病句 (' + (items ? items.length : 0) + '题)'
+        });
+    });
 })();

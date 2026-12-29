@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>幼小衔接拼音乐园 · 启蒙乐园</title>
+    <link rel="icon" type="image/svg+xml" href="../../../../shared/app-icon.svg">
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🔤 幼小衔接拼音乐园</h1>
+    <div class="mc-bar-right">
+        <select class="mc-select" id="pyGroup" aria-label="选择拼音分组">
+            <option value="initials">23 个声母</option>
+            <option value="finals">24 个韵母</option>
+            <option value="whole">16 个整体认读</option>
+            <option value="all">全部 63 个拼音</option>
+        </select>
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="board">👆 点读学口诀</button>
+        <button type="button" class="mc-tab" data-tab="quiz">👂 听音找拼音闯关</button>
+    </div>
+
+    <section class="mc-card" data-panel="board">
+        <div class="qz-prompt" id="pyDetail"></div>
+        <div class="mc-row lk-pinyin-grid" id="pyGrid"></div>
+    </section>
+
+    <section class="mc-card" data-panel="quiz" id="pyQuiz" hidden></section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="pinyin-kids.js"></script>
+</body>
+</html>

@@ -27,6 +27,7 @@
         <button type="button" class="mc-tab active" data-tab="flash">🃏 词汇闪卡</button>
         <button type="button" class="mc-tab" data-tab="spell">🧩 字母拼单词</button>
         <button type="button" class="mc-tab" data-tab="quiz">🎯 听音选释义</button>
+        <button type="button" class="mc-tab" data-tab="grammar">💬 句型与语法</button>
     </div>
 
     <section class="mc-card" data-panel="flash" id="enFlash"></section>
@@ -44,11 +45,19 @@
     </section>
 
     <section class="mc-card" data-panel="quiz" id="enQuiz" hidden></section>
+
+    <section data-panel="grammar" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="enSentFlash"></div>
+            <div class="mc-card" id="enGramQuiz"></div>
+        </div>
+    </section>
 </main>
 <script src="../../js/learn-kit.js"></script>
 <script src="../../js/learn-store.js"></script>
 <script src="../../js/learn-sync.js"></script>
 <script src="../../js/learn-ui.js"></script>
+<script src="../../js/bank-runner.js"></script>
 <script src="english.js"></script>
 </body>
 </html>

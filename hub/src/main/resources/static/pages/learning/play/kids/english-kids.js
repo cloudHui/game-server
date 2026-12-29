@@ -1,6 +1,6 @@
 /**
  * 启蒙英语磨耳朵主控
- * 职责：按需加载 kids/english.json（10 大生活主题共 160 词），切换看图跟读闪卡与听音选图闯关
+ * 职责：加载 kids/english.json（16 大主题 256 词 + 80 句日常亲子口语），支持闪卡跟读、听音点图与亲子对话
  */
 (function () {
     'use strict';
@@ -9,15 +9,27 @@
 
     /** DOM 快捷查询函数 */
     var getEl = LearnKit.el;
-    /** 10 大生活主题数组 [{id, name, items}] */
+    /** 16 大生活主题词库数组 */
     var themeList = [];
-    /** 当前激活的子标签（'flash' 闪卡 / 'quiz' 听音闯关） */
+    /** 80 句日常亲子口语数组 */
+    var phraseList = [];
+    /** 当前激活子标签：'flash' | 'quiz' | 'phrase' */
     var currentTab = 'flash';
+    /** 亲子口语闪卡是否已初始化挂载 */
+    var phraseMounted = false;
 
     /**
-     * 按当前选中的主题与标签重新渲染跟读闪卡或听音选图题
+     * 按当前选中的主题与标签刷新跟读闪卡、听音闯关或亲子口语
      */
     function refreshView() {
+        if (currentTab === 'phrase') {
+            if (!phraseMounted && phraseList.length) {
+                phraseMounted = true;
+                BankRunner.mountEnPhrases(getEl('phraseArea'), phraseList, '全部亲子口语 (' + phraseList.length + '句)', '场景');
+            }
+            return;
+        }
+
         var selectedTheme = themeList.find(function (theme) {
             return theme.id === getEl('themeSel').value;
         }) || themeList[0];
@@ -68,17 +80,12 @@
         refreshView();
     });
 
-    // 加载 10 主题 160 词离线数据并填充主题下拉框
     LearnKit.loadData('kids/english.json').then(function (data) {
         themeList = data.themes || [];
-        var themeSelect = getEl('themeSel');
-        themeSelect.innerHTML = '';
-        themeList.forEach(function (theme) {
-            var optNode = document.createElement('option');
-            optNode.value = theme.id;
-            optNode.textContent = theme.name + ' (' + theme.items.length + '词)';
-            themeSelect.appendChild(optNode);
-        });
+        phraseList = data.phrases || [];
+        LearnKit.fillSelect(getEl('themeSel'), themeList,
+            function (t) { return t.id; },
+            function (t) { return t.name + ' (' + t.items.length + '词)'; });
         refreshView();
     });
 })();

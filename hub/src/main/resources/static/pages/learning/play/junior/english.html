@@ -25,6 +25,7 @@
     <div class="mc-tabs">
         <button type="button" class="mc-tab active" data-tab="words">🃏 词根闪卡与快测</button>
         <button type="button" class="mc-tab" data-tab="verbs">⚡ 不规则动词三态</button>
+        <button type="button" class="mc-tab" data-tab="grammar">📝 短语与中考语法</button>
     </div>
     <section data-panel="words" class="lk-full">
         <div class="lk-split even">
@@ -33,11 +34,19 @@
         </div>
     </section>
     <section class="mc-card" data-panel="verbs" id="verbQuiz" hidden></section>
+
+    <section data-panel="grammar" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="enPhraseFlash"></div>
+            <div class="mc-card" id="enGramQuiz"></div>
+        </div>
+    </section>
 </main>
 <script src="../../js/learn-kit.js"></script>
 <script src="../../js/learn-store.js"></script>
 <script src="../../js/learn-sync.js"></script>
 <script src="../../js/learn-ui.js"></script>
+<script src="../../js/bank-runner.js"></script>
 <script src="english.js"></script>
 </body>
 </html>

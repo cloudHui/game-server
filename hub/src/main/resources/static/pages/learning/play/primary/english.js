@@ -143,14 +143,23 @@
 
     // 加载 8 册目录索引并默认打开三年级上册
     LearnKit.loadData('primary/en-index.json').then(function (bookIndex) {
-        var bookSelect = getEl('enTheme');
-        bookSelect.innerHTML = '';
-        bookIndex.forEach(function (book) {
-            var optNode = document.createElement('option');
-            optNode.value = book.id;
-            optNode.textContent = 'PEP ' + book.name + ' (' + book.count + '词)';
-            bookSelect.appendChild(optNode);
-        });
+        LearnKit.fillSelect(getEl('enTheme'), bookIndex,
+            function (b) { return b.id; },
+            function (b) { return 'PEP ' + b.name + ' (' + b.count + '词)'; });
         if (bookIndex.length) loadBook(bookIndex[0].id);
+    });
+
+    // 挂载小学核心日常句型闪卡与基础语法单选
+    LearnKit.loadData('primary/en-grammar.json').then(function (data) {
+        var sentences = (data && data.sentences) || [];
+        var grammar = (data && data.grammar) || [];
+        BankRunner.mountEnPhrases(getEl('enSentFlash'), sentences, '全部核心句型 (' + sentences.length + '句)', '场景');
+        BankRunner.mountChoiceBank(getEl('enGramQuiz'), {
+            stage: 'primary',
+            subject: '小学英语语法',
+            items: grammar,
+            cols: 2,
+            allLabel: '全部语法题 (' + grammar.length + '题)'
+        });
     });
 })();

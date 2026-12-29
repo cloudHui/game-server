@@ -151,12 +151,56 @@
         });
     }
 
+    /**
+     * 对展示文本执行基础 HTML 转义，避免数学符号（<、>）或特殊字符破坏卡片结构
+     * @param {string} text 原始文本
+     * @returns {string} 转义后的安全字符串
+     */
+    function esc(text) {
+        return String(text == null ? '' : text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    /**
+     * 统一填充下拉选择框选项，可选保留上次选中值并支持前置默认项
+     * @param {HTMLSelectElement|null} selectEl 目标下拉框元素
+     * @param {Array<any>} list 数据项数组
+     * @param {Function} getVal 提取 option.value 的回调
+     * @param {Function} getText 提取 option.textContent 的回调
+     * @param {{keepPrev?: boolean, allText?: string}} [opts] 可选配置
+     */
+    function fillSelect(selectEl, list, getVal, getText, opts) {
+        if (!selectEl) return;
+        var cfg = opts || {};
+        var prev = cfg.keepPrev ? selectEl.value : '';
+        selectEl.innerHTML = '';
+        if (cfg.allText) {
+            var allOpt = document.createElement('option');
+            allOpt.value = 'all';
+            allOpt.textContent = cfg.allText;
+            selectEl.appendChild(allOpt);
+        }
+        (list || []).forEach(function (item, idx) {
+            var opt = document.createElement('option');
+            opt.value = String(getVal(item, idx));
+            opt.textContent = String(getText(item, idx));
+            selectEl.appendChild(opt);
+        });
+        if (prev && Array.prototype.some.call(selectEl.options, function (o) { return o.value === prev; })) {
+            selectEl.value = prev;
+        }
+    }
+
     /** 暴露到全局的底层基础工具集合 */
     win.LearnKit = {
         loadData: loadData,
         el: el,
         btn: btn,
         tip: tip,
+        esc: esc,
+        fillSelect: fillSelect,
         canvasPt: canvasPt,
         initPage: initPage,
         numOpts: numOpts,

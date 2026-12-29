@@ -9,6 +9,8 @@
 
     /** 认知题库数据包（含 colors / shapes / groups / trash / safety） */
     var cognitionData = null;
+    /** 情绪与自然百科扩展题库（emotions + nature 共 60 题） */
+    var wikiItems = [];
 
     /** 通用问答挂载容器 */
     var quizContainer = LearnKit.el('quizArea');
@@ -133,10 +135,21 @@
 
     /**
      * 按顶部激活标签启动对应的认知闯关模式
-     * @param {string} tabKey 标签键值：'shape' | 'odd' | 'sort' | 'safety'
+     * @param {string} tabKey 标签键值：'shape' | 'odd' | 'sort' | 'safety' | 'wiki'
      */
     function startTab(tabKey) {
         if (!cognitionData) return;
+        if (tabKey === 'wiki') {
+            BankRunner.mountChoiceBank(quizContainer, {
+                stage: 'kids',
+                subject: '情绪与百科',
+                items: wikiItems,
+                cols: 3,
+                autoSpeak: true,
+                allLabel: '全部情绪与自然百科 (' + wikiItems.length + '题)'
+            });
+            return;
+        }
         var tabConfigs = {
             shape:  { subject: '颜色形状',     makeQ: makeShapeQuestion,     cols: 2 },
             odd:    { subject: '找不同比大小', makeQ: makeOddOrSizeQuestion, cols: 2 },
@@ -154,8 +167,13 @@
     }
 
     LearnKit.bindTabs('.mc-tabs .mc-tab', startTab);
-    LearnKit.loadData('kids/cognition.json').then(function (data) {
-        cognitionData = data;
+    Promise.all([
+        LearnKit.loadData('kids/cognition.json'),
+        LearnKit.loadData('kids/life-wiki.json')
+    ]).then(function (res) {
+        cognitionData = res[0];
+        var wiki = res[1] || {};
+        wikiItems = (wiki.emotions || []).concat(wiki.nature || []);
         startTab('shape');
     });
 })();

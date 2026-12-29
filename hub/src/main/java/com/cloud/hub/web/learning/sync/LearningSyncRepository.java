@@ -17,10 +17,10 @@ import com.cloud.hub.storage.DataPathResolver;
 import com.cloud.hub.storage.HubSqlitePool;
 
 /**
- * 新版 K-9 学习中心云端进度 SQLite 仓储。
+ * 新版 K-9 学习中心云端进度与家长自定义题单 SQLite 仓储。
  * <p>
  * 使用独立数据库 {@code data/learning/progress_v2.sqlite}，托管于统一 {@link HubSqlitePool} 连接池，
- * 按 {@code user_id} 保存练习次数、错题本与每日打卡 JSON 快照。
+ * 按 {@code user_id} 保存练习次数、错题本、每日打卡与家长自定义听写题单 JSON 快照。
  *
  * @author cloud
  */
@@ -42,7 +42,7 @@ public class LearningSyncRepository {
     }
 
     /**
-     * 容器启动时初始化目录、连接池与进度表。
+     * 容器启动时初始化目录、连接池与进度表（自动向后兼容旧表补加 decks_json 列）。
      *
      * @throws Exception 目录创建或建表失败时抛出
      */
@@ -59,7 +59,9 @@ public class LearningSyncRepository {
                     + "done_json TEXT NOT NULL, "
                     + "wrongs_json TEXT NOT NULL, "
                     + "daily_json TEXT NOT NULL, "
+                    + "decks_json TEXT NOT NULL DEFAULT '[]', "
                     + "updated_at INTEGER NOT NULL)");
+            ensureDecksColumn(stmt);
         }
     }
 
@@ -74,14 +76,14 @@ public class LearningSyncRepository {
     }
 
     /**
-     * 按用户 ID 查询云端学习进度快照。
+     * 按用户 ID 查询云端学习进度与自定义题单快照。
      *
      * @param userId Hub 账号用户 ID
      * @return 快照记录，首次同步前返回 {@code null}
      * @throws SQLException 查询失败时抛出
      */
     public ProgressRecord find(long userId) throws SQLException {
-        String sql = "SELECT user_id, done_json, wrongs_json, daily_json, updated_at "
+        String sql = "SELECT user_id, done_json, wrongs_json, daily_json, decks_json, updated_at "
                 + "FROM learning_progress_v2 WHERE user_id = ?";
         try (Connection conn = open(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setLong(1, userId);
@@ -94,32 +96,46 @@ public class LearningSyncRepository {
                         rs.getString("done_json"),
                         rs.getString("wrongs_json"),
                         rs.getString("daily_json"),
+                        rs.getString("decks_json"),
                         rs.getLong("updated_at"));
             }
         }
     }
 
     /**
-     * 插入或覆盖更新指定用户的云端学习进度快照。
+     * 插入或覆盖更新指定用户的云端学习进度与自定义题单快照。
      *
      * @param record 待保存的进度快照
      * @throws SQLException 写入失败时抛出
      */
     public void upsert(ProgressRecord record) throws SQLException {
-        String sql = "INSERT INTO learning_progress_v2(user_id, done_json, wrongs_json, daily_json, updated_at) "
-                + "VALUES(?, ?, ?, ?, ?) "
+        String sql = "INSERT INTO learning_progress_v2(user_id, done_json, wrongs_json, daily_json, decks_json, updated_at) "
+                + "VALUES(?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT(user_id) DO UPDATE SET "
                 + "done_json = excluded.done_json, "
                 + "wrongs_json = excluded.wrongs_json, "
                 + "daily_json = excluded.daily_json, "
+                + "decks_json = excluded.decks_json, "
                 + "updated_at = excluded.updated_at";
         try (Connection conn = open(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setLong(1, record.userId);
             stmt.setString(2, record.doneJson);
             stmt.setString(3, record.wrongsJson);
             stmt.setString(4, record.dailyJson);
-            stmt.setLong(5, record.updatedAt);
+            stmt.setString(5, record.decksJson == null ? "[]" : record.decksJson);
+            stmt.setLong(6, record.updatedAt);
             stmt.executeUpdate();
+        }
+    }
+
+    /**
+     * 兼容历史已创建的表：若缺少 decks_json 列则自动补齐。
+     */
+    private void ensureDecksColumn(Statement stmt) {
+        try {
+            stmt.execute("ALTER TABLE learning_progress_v2 ADD COLUMN decks_json TEXT NOT NULL DEFAULT '[]'");
+        } catch (SQLException ignored) {
+            // 列已存在时会抛出 duplicate column name，属于正常情况直接忽略
         }
     }
 
@@ -134,7 +150,7 @@ public class LearningSyncRepository {
     }
 
     /**
-     * 单用户云端进度持久化记录。
+     * 单用户云端进度与自定义题单持久化记录。
      */
     public static final class ProgressRecord {
         /** 所属用户 ID */
@@ -145,14 +161,18 @@ public class LearningSyncRepository {
         public final String wrongsJson;
         /** 每日练习次数 JSON（yyyy-MM-dd -> count） */
         public final String dailyJson;
+        /** 家长自定义听写与题单列表 JSON */
+        public final String decksJson;
         /** 最近同步时间戳（毫秒） */
         public final long updatedAt;
 
-        public ProgressRecord(long userId, String doneJson, String wrongsJson, String dailyJson, long updatedAt) {
+        public ProgressRecord(long userId, String doneJson, String wrongsJson, String dailyJson,
+                              String decksJson, long updatedAt) {
             this.userId = userId;
             this.doneJson = doneJson;
             this.wrongsJson = wrongsJson;
             this.dailyJson = dailyJson;
+            this.decksJson = decksJson;
             this.updatedAt = updatedAt;
         }
     }

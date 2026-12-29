@@ -19,6 +19,8 @@
     var pushTimer = null;
     /** 是否待推送「覆盖错题本」标记（用户点击已掌握删除错题时置 true） */
     var pendingReplaceWrongs = false;
+    /** 是否待推送「覆盖家长题单」标记（家长编辑或删除自定义题单时置 true） */
+    var pendingReplaceDecks = false;
     /** 是否正在执行同步请求，避免并发重入 */
     var inFlight = false;
     /** 状态或数据变化后的订阅者回调列表 */
@@ -53,10 +55,11 @@
 
     /**
      * 立即与云端执行一次双端快照合并与同步
-     * @param {boolean} [replaceWrongs=false] 是否用本机错题本覆盖云端（用于同步「已掌握」删除操作）
+     * @param {boolean} [replaceWrongs=false] 是否用本机错题本覆盖云端
+     * @param {boolean} [replaceDecks=false] 是否用本机家长题单覆盖云端
      * @returns {Promise<Object|null>} 成功返回服务端合并视图，离线或未登录返回 null
      */
-    function syncNow(replaceWrongs) {
+    function syncNow(replaceWrongs, replaceDecks) {
         if (!win.LearnStore || typeof win.fetch !== 'function') return Promise.resolve(null);
         var sessionId = readSessionId();
         if (!sessionId) {
@@ -66,13 +69,16 @@
         }
         if (inFlight) {
             if (replaceWrongs) pendingReplaceWrongs = true;
+            if (replaceDecks) pendingReplaceDecks = true;
             return Promise.resolve(null);
         }
 
         inFlight = true;
         syncStatus = 'syncing';
-        var useReplace = !!(replaceWrongs || pendingReplaceWrongs);
+        var useReplaceWrongs = !!(replaceWrongs || pendingReplaceWrongs);
+        var useReplaceDecks = !!(replaceDecks || pendingReplaceDecks);
         pendingReplaceWrongs = false;
+        pendingReplaceDecks = false;
         notifyListeners();
 
         var snap = win.LearnStore.getSnapshot();
@@ -80,7 +86,9 @@
             done: snap.done,
             wrongs: snap.wrongs,
             daily: snap.daily,
-            replaceWrongs: useReplace
+            decks: snap.decks || [],
+            replaceWrongs: useReplaceWrongs,
+            replaceDecks: useReplaceDecks
         };
 
         return fetch(resolveApiUrl('/api/learning/v2/progress/sync'), {
@@ -118,14 +126,16 @@
     }
 
     /**
-     * 触发防抖云端推送，适合每次答题或增删错题后调用
+     * 触发防抖云端推送，适合每次答题或增删错题/题单后调用
      * @param {boolean} [replaceWrongs=false] 本次变更是否包含错题删除
+     * @param {boolean} [replaceDecks=false] 本次变更是否包含家长题单改动
      */
-    function schedulePush(replaceWrongs) {
+    function schedulePush(replaceWrongs, replaceDecks) {
         if (replaceWrongs) pendingReplaceWrongs = true;
+        if (replaceDecks) pendingReplaceDecks = true;
         clearTimeout(pushTimer);
         pushTimer = setTimeout(function () {
-            syncNow(pendingReplaceWrongs);
+            syncNow(pendingReplaceWrongs, pendingReplaceDecks);
         }, PUSH_DEBOUNCE_MS);
     }
 

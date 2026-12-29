@@ -44,6 +44,7 @@
             </div>
             <div class="mc-card" id="chemQuiz"></div>
         </div>
+        <div class="mc-card mt-sm" id="chemGuideFlash"></div>
     </section>
 
     <section data-panel="phy" hidden class="lk-full">
@@ -62,16 +63,20 @@
                 <div class="ctrl-line"><span>阻力臂 L₂ (cm)：</span><input type="range" id="levL2" min="5" max="40" value="10"></div>
             </div>
         </div>
+        <div class="lk-split even mt-sm">
+            <div class="mc-card" id="phyFormFlash"></div>
+            <div class="mc-card" id="phyExamQuiz"></div>
+        </div>
     </section>
 
     <section class="mc-card" data-panel="hist" hidden>
         <div class="qz-head">
-            <strong>🏺 中外历史大事件时间轴排序 (44条)</strong>
+            <strong>🏺 中外历史大事件时间轴排序 (84条)</strong>
             <div class="mc-row">
                 <select class="mc-soft" id="histScope" aria-label="历史范围">
                     <option value="all">全部历史</option>
-                    <option value="cn">中国历史 (30条)</option>
-                    <option value="world">世界历史 (14条)</option>
+                    <option value="cn">中国历史</option>
+                    <option value="world">世界历史</option>
                 </select>
                 <button type="button" class="mc-primary" id="histNew">换一组事件</button>
             </div>
@@ -87,6 +92,7 @@
 <script src="../../js/learn-store.js"></script>
 <script src="../../js/learn-sync.js"></script>
 <script src="../../js/learn-ui.js"></script>
+<script src="../../js/bank-runner.js"></script>
 <script src="chem-lab.js"></script>
 <script src="physics-lab.js"></script>
 <script src="history-lab.js"></script>

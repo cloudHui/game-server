@@ -1,0 +1,54 @@
+/* ==========================================================================
+ * 听读绘本、拼音点读与家长自定义听写专用样式模块（由 cards.css 统一引入）
+ * 收拢原散落在 HTML/JS 中的行内样式，便于统一微调字号与配色
+ * ========================================================================== */
+
+/* 顶栏云同步状态小徽章 */
+.lk-sync-hint {
+    font-size: 13px;
+    opacity: .9;
+}
+
+/* 家长批量粘贴词条的多行输入框 */
+.lk-textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    font-size: 15px;
+    line-height: 1.6;
+    font-family: inherit;
+    resize: vertical;
+}
+
+/* 绘本与儿歌可点击单句行及当前朗读高亮态 */
+.lk-story-line {
+    cursor: pointer;
+    font-size: 17px;
+    line-height: 1.65;
+    transition: background .15s, border-color .15s;
+}
+.lk-story-line.is-speaking {
+    background: #eff6ff;
+    border-color: #60a5fa;
+}
+
+/* 启蒙拼音点读网格与单格卡片 */
+.lk-pinyin-grid {
+    gap: 10px;
+}
+.lk-pinyin-tile {
+    min-width: 84px;
+    padding: 12px 10px;
+}
+.lk-pinyin-tile strong { font-size: 24px; }
+.lk-pinyin-tile span { font-size: 13px; }
+.lk-pinyin-big { font-size: 48px; }
+.lk-pinyin-sub { font-size: 17px; margin-top: 6px; }
+.lk-pinyin-opt { font-size: 32px; }
+
+/* 家长语音听写舞台大号词条展示 */
+.lk-dict-word {
+    font-size: 40px;
+    margin: 14px 0;
+}

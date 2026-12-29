@@ -24,6 +24,7 @@ Hub 一体化服务运维脚本 ($0)
   $0 build                 仅执行 Maven 打包 (同屏同行显示耗时，报错才输出详情)
   $0 build-restart         打包并重启 (build -> stop -> start)
   $0 deploy                打包并启动 (若已运行则不重复启动)
+  $0 pack-config           强制重新打包房间模板 config/tablemodel_models.dat (改过 TableModel.xlsx 后执行)
   $0 pull-restart          一键更新重启 (停止 -> git pull -> 打包 -> 启动)
                            (别名: update-restart, update)
   $0 rollback [commit]     一键版本回退 (停止 -> git reset --hard [版本] -> 打包 -> 启动)
@@ -45,28 +46,46 @@ Hub 一体化服务运维脚本 ($0)
 EOF
 }
 
-pack_table_models() {
+# 通过归档模块 legacy/tool-extras 调用 ConfigPacker 重新打包房间模板（仅在缺失 .dat 或显式执行 pack-config 时触发）
+run_config_packer() {
+  command -v mvn >/dev/null 2>&1 || { echo "未找到 mvn，无法运行 ConfigPacker" >&2; return 1; }
+  local extras_jar="$ROOT/legacy/tool-extras/target/tool-extras-1.0-SNAPSHOT.jar"
+  local extras_lib="$ROOT/legacy/tool-extras/target/lib"
   local tool_jar="$ROOT/tool/target/tool-1.0-SNAPSHOT.jar"
-  local tool_lib="$ROOT/tool/target/lib"
-  if [[ ! -f "$tool_jar" ]]; then
-    echo "缺少 tool JAR，无法打包房间模板: $tool_jar" >&2
+  local utils_jar="$ROOT/utils/target/utils-1.0-SNAPSHOT.jar"
+  local proto_jar="$ROOT/proto/target/proto-1.0-SNAPSHOT.jar"
+
+  echo "编译 legacy/tool-extras 并重新生成 config/tablemodel_models.dat"
+  if ! (cd "$ROOT" && mvn -q -Plegacy -pl legacy/tool-extras -am package dependency:copy-dependencies \
+        -DskipTests -Dsource.skip=true -Dmaven.source.skip=true \
+        -DincludeScope=runtime -DexcludeGroupIds=com.cloud -DoutputDirectory=target/lib); then
+    echo "构建 legacy/tool-extras 失败" >&2
     return 1
   fi
-  if [[ ! -d "$tool_lib" ]] || ! compgen -G "$tool_lib/*.jar" >/dev/null; then
-    echo "缺少 ConfigPacker 依赖: $tool_lib" >&2
+  if [[ ! -f "$extras_jar" ]] || [[ ! -d "$extras_lib" ]]; then
+    echo "缺少 tool-extras 打包产物或依赖目录: $extras_jar" >&2
     return 1
   fi
-  echo "刷新房间模板 config/tablemodel_models.dat"
-  if ! (cd "$ROOT" && java -cp "$tool_jar:$tool_lib/*" tool.ConfigPacker); then
+  if ! (cd "$ROOT" && java -cp "$extras_jar:$tool_jar:$utils_jar:$proto_jar:$extras_lib/*" tool.ConfigPacker); then
     echo "ConfigPacker 失败" >&2
     return 1
   fi
-  if [[ ! -f "$ROOT/config/tablemodel_models.dat" ]]; then
+}
+
+pack_table_models() {
+  local dat_file="$ROOT/config/tablemodel_models.dat"
+  local force="${1:-0}"
+  if [[ "$force" == "1" || ! -f "$dat_file" ]]; then
+    run_config_packer || return 1
+  else
+    echo "复用已有房间模板 config/tablemodel_models.dat（修改 TableModel.xlsx 后可执行 $0 pack-config 刷新）"
+  fi
+  if [[ ! -f "$dat_file" ]]; then
     echo "未生成 config/tablemodel_models.dat" >&2
     return 1
   fi
   mkdir -p "$BUILD/config"
-  cp -f "$ROOT/config/tablemodel_models.dat" "$BUILD/config/tablemodel_models.dat"
+  cp -f "$dat_file" "$BUILD/config/tablemodel_models.dat"
 }
 
 stop_hub() {
@@ -291,6 +310,7 @@ main() {
     monitor) cmd_monitor "${2:-1}" ;;
     build) cmd_build ;;
     build-restart) cmd_build_restart ;;
+    pack-config) pack_table_models 1 ;;
     pull-restart|update-restart|update) cmd_pull_restart ;;
     rollback) cmd_rollback "${2:-}" ;;
     deploy) cmd_build; start_hub ;;

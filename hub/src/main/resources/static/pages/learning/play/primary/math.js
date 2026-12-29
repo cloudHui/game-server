@@ -117,4 +117,15 @@
     startOralQuiz();
     dealNew24();
     PrimaryMathLab.init();
+
+    // 挂载小学 1–6 年级应用题与思维专题题库（带分步解析）
+    LearnKit.loadData('primary/math-word.json').then(function (items) {
+        BankRunner.mountChoiceBank(getEl('mathWordArea'), {
+            stage: 'primary',
+            subject: '小学应用思维',
+            items: items || [],
+            cols: 2,
+            allLabel: '全部应用与思维题 (' + (items ? items.length : 0) + '题)'
+        });
+    });
 })();

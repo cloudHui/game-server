@@ -159,6 +159,16 @@
             link.dataset.appQuality = '1';
             document.head.appendChild(link);
         }
+        // 自动补齐默认应用图标，避免子页面触发 /favicon.ico 404
+        if (!document.querySelector('link[rel~="icon"]')) {
+            var iconLink = document.createElement('link');
+            iconLink.rel = 'icon';
+            iconLink.type = 'image/svg+xml';
+            iconLink.href = script && script.src
+                ? new URL('app-icon.svg', script.src).href
+                : w.appUrl('/shared/app-icon.svg');
+            document.head.appendChild(iconLink);
+        }
 
         function networkTip(message, persistent) {
             var el = document.getElementById('global-network-status');

@@ -167,4 +167,18 @@
     getEl('fnType').onchange = getEl('pA').oninput = getEl('pB').oninput = getEl('pC').oninput = drawGraph;
     LearnKit.bindTabs('.mc-tabs .mc-tab');
     drawGraph();
+
+    // 挂载初中数学核心公式闪卡与中考分类题库
+    LearnKit.loadData('junior/math-bank.json').then(function (data) {
+        var formulas = (data && data.formulas) || [];
+        var quizItems = (data && data.quiz) || [];
+        BankRunner.mountBankPair(getEl('mathFormFlash'), getEl('mathExamQuiz'), {
+            stage: 'junior',
+            subject: '初中数学专题',
+            flashItems: formulas,
+            quizItems: quizItems,
+            flashLabel: '全部核心公式 (' + formulas.length + '条)',
+            quizLabel: '全部中考专题 (' + quizItems.length + '题)'
+        });
+    });
 })();

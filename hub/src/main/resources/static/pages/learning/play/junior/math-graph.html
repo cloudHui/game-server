@@ -25,6 +25,7 @@
     <div class="mc-tabs">
         <button type="button" class="mc-tab active" data-tab="graph">📈 函数图像画板</button>
         <button type="button" class="mc-tab" data-tab="quiz">🧮 方程与勾股自测</button>
+        <button type="button" class="mc-tab" data-tab="bank">📐 公式与中考题库</button>
     </div>
 
     <section class="mc-card" data-panel="graph">
@@ -48,11 +49,19 @@
     </section>
 
     <section class="mc-card" data-panel="quiz" id="eqQuiz" hidden></section>
+
+    <section data-panel="bank" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card" id="mathFormFlash"></div>
+            <div class="mc-card" id="mathExamQuiz"></div>
+        </div>
+    </section>
 </main>
 <script src="../../js/learn-kit.js"></script>
 <script src="../../js/learn-store.js"></script>
 <script src="../../js/learn-sync.js"></script>
 <script src="../../js/learn-ui.js"></script>
+<script src="../../js/bank-runner.js"></script>
 <script src="math-graph.js"></script>
 </body>
 </html>
