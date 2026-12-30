@@ -76,6 +76,26 @@ public class TableInspectorService {
     }
 
     /**
+     * 管理后台强制解散指定活跃牌桌（用于清理卡住或异常牌桌）。
+     *
+     * @param tableId 目标桌号
+     * @return true 表示已发起解散，false 表示桌子不存在
+     */
+    public boolean dismissTable(long tableId) {
+        TableManager tm = Game.getInstance().getTableManager();
+        if (tm == null) {
+            return false;
+        }
+        Table table = tm.getTable(tableId);
+        if (table == null) {
+            return false;
+        }
+        logger.info("管理员强制解散牌桌, tableId: {}, players: {}", tableId, table.getUsers().size());
+        tm.removeTableAsync(tableId);
+        return true;
+    }
+
+    /**
      * 获取指定牌桌的完整上帝视角透视详情。
      *
      * @param tableId 桌号

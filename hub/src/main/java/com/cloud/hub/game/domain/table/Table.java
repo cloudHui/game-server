@@ -72,6 +72,10 @@ public abstract class Table implements FrameSyncRoom {
     private TableState tableState = TableState.WAITING;
     /** 当前状态进入时间戳（毫秒） */
     private long stateStartTime;
+    /** 牌桌创建时间戳（毫秒），用于无人入座空桌超时自动回收 */
+    private final long createdAt;
+    /** 是否曾有玩家成功入座（区分「刚建桌待入座」与「全员离开空桌」） */
+    private volatile boolean everHadUser;
     /** 连续状态处理异常计数（正常执行成功自动清零） */
     private int consecutiveErrors;
     /** 当前进行中的局数（从 1 开始） */
@@ -97,7 +101,8 @@ public abstract class Table implements FrameSyncRoom {
         this.op = new Operate(this);
         this.gameResult = createGameResult();
         this.loopScheduler = new TableLoopScheduler(this);
-        this.stateStartTime = System.currentTimeMillis();
+        this.createdAt = System.currentTimeMillis();
+        this.stateStartTime = this.createdAt;
         logger.info("创建桌子实例, tableId: {}, type: {}", tableId, model.getType());
     }
 
@@ -224,6 +229,16 @@ public abstract class Table implements FrameSyncRoom {
     /** @return 当前状态起始时间戳（毫秒） */
     public long getStateStartTime() {
         return stateStartTime;
+    }
+
+    /** @return 牌桌创建时间戳（毫秒） */
+    public long getCreatedAt() {
+        return createdAt;
+    }
+
+    /** @return 是否曾有玩家成功入座 */
+    public boolean hasEverHadUser() {
+        return everHadUser;
     }
 
     /** @return 当前操作上下文 */
@@ -649,6 +664,7 @@ public abstract class Table implements FrameSyncRoom {
                 return ConstProto.Result.TABLE_FULL_VALUE;
             }
             users.put(user.getUserId(), user);
+            everHadUser = true;
             logger.info("玩家加入桌子, userId: {}, tableId: {} seat:{}", user.getUserId(), tableId, seat);
             // 机器人模板体验为进入即开局：首个真人入座后立即补齐空位，机器人自身跳过避免递归
             if (!user.isRobot() && isRobotRoom()) {

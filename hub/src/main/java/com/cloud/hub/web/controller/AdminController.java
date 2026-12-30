@@ -232,6 +232,19 @@ public class AdminController {
     }
 
     /**
+     * 管理员强制解散指定牌桌。
+     *
+     * @param tableId 目标桌号
+     * @return 操作结果
+     */
+    @PostMapping("/tables/{tableId}/dismiss")
+    @Log(title = "强制解散牌桌", businessType = BusinessType.DELETE)
+    public AjaxResult dismissTable(@PathVariable("tableId") long tableId) {
+        boolean dismissed = tableInspectorService.dismissTable(tableId);
+        return dismissed ? AjaxResult.success("已发起解散") : AjaxResult.error(404, "桌子不存在或已解散");
+    }
+
+    /**
      * 对指定麻将桌执行换牌调试命令（动态替换剩余摸牌或杠牌）。
      *
      * @param tableId 桌号

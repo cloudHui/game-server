@@ -102,7 +102,8 @@
                     '<td style="font-size:13px;color:var(--muted);max-width:320px;word-break:break-all;">' + playersText + '</td>' +
                     '<td>' +
                     '<button class="btn btn-sm" style="padding:4px 10px;margin-right:6px;" onclick="TableInspector.openDetail(' + t.tableId + ')">进入详情 (1s刷新)</button>' +
-                    '<button class="btn btn-ghost btn-sm" style="padding:4px 10px;" onclick="watchLiveTable(' + t.tableId + ')">观看</button>' +
+                    '<button class="btn btn-ghost btn-sm" style="padding:4px 10px;margin-right:6px;" onclick="watchLiveTable(' + t.tableId + ')">观看</button>' +
+                    '<button class="btn btn-danger btn-sm" style="padding:4px 10px;" onclick="TableInspector.dismissTable(' + t.tableId + ')">解散</button>' +
                     '</td>' +
                     '</tr>'
                 );
@@ -357,6 +358,20 @@
         },
         openDetail: function (tableId) {
             showDetailView(tableId);
+        },
+        /** 管理员二次确认后强制解散指定牌桌并刷新列表 */
+        dismissTable: async function (tableId) {
+            if (!await AppDialog.confirm('确认强制解散桌号 ' + tableId + ' 吗？', '解散牌桌')) return;
+            Admin.post('/tables/' + tableId + '/dismiss', {}).then(function (res) {
+                if (res.code === 0) {
+                    Admin.msg('tablesMsg', '桌号 ' + tableId + ' 已解散', true);
+                    loadTableList(false);
+                } else {
+                    Admin.msg('tablesMsg', res.msg || '解散失败', false);
+                }
+            }).catch(function () {
+                Admin.msg('tablesMsg', '解散请求失败，请检查网络', false);
+            });
         },
         backToList: function () {
             showListView();

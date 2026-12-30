@@ -269,6 +269,8 @@ public class TableManager {
                 table = new DdzTable(getTableId(), model, role);
             }
             addTable(table);
+            // 建桌后立即启动状态机循环，确保建桌未入座的 0 人空桌在宽限期后能被自动回收
+            table.start();
             return table;
         }
     }

@@ -213,13 +213,15 @@ cmd_clean_logs() {
 
 find_domain_conf() {
   local domain="$1"
-  local candidate="/etc/nginx/conf.d/${domain}.conf"
-  if [[ -f "$candidate" ]]; then
-    echo "$candidate"
-    return 0
-  fi
+  local candidate
+  for candidate in "/etc/nginx/conf.d/${domain}.conf" "/etc/nginx/sites-enabled/${domain}" "/etc/nginx/sites-enabled/${domain}.conf"; do
+    if [[ -f "$candidate" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
   local f
-  for f in /etc/nginx/conf.d/*.conf; do
+  for f in /etc/nginx/conf.d/*.conf /etc/nginx/sites-enabled/*; do
     [[ -f "$f" ]] || continue
     if grep -qE "server_name[[:space:]]+.*${domain}" "$f" 2>/dev/null; then
       echo "$f"

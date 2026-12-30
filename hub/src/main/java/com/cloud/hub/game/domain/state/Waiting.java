@@ -31,6 +31,8 @@ import utils.registry.enums.TableState;
 @ProcessEnum(TableState.WAITING)
 public class Waiting extends AbstractTableHandle {
     private static final Logger logger = LoggerFactory.getLogger(Waiting.class);
+    /** 新建牌桌尚未有玩家入座时的等待宽限期（毫秒），避免跳转建连期间被误回收 */
+    static final long EMPTY_CREATE_GRACE_MS = 60_000L;
 
     @Override
     public boolean onTiming(Table table) {
@@ -41,6 +43,10 @@ public class Waiting extends AbstractTableHandle {
                 return false;
             }
             startGame(table);
+            return false;
+        }
+        if (table.isEmpty() && !table.hasEverHadUser()
+                && System.currentTimeMillis() - table.getCreatedAt() < EMPTY_CREATE_GRACE_MS) {
             return false;
         }
         if (table.isEmpty() || (!table.hasHumanPlayer() && !table.isRobotRoom())) {

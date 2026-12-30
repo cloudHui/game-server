@@ -64,10 +64,9 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        String removed = wsContext.sessionId(session);
-        wsContext.remove(session);
+        String removed = wsContext.remove(session);
         if (removed != null) {
-            // 级联注销网关层会话映射与大厅在线用户，避免产生僵尸在线会话与内存泄漏
+            // 仅当被关闭连接仍是当前活跃连接时，才注销网关映射与大厅在线态，避免误踢刚重连的新连接
             gateClient.removeConnection(removed);
             logger.info("WebSocket连接关闭, sessionId: {}, status: {}", removed, status);
         }

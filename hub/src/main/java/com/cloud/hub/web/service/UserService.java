@@ -164,6 +164,10 @@ public class UserService {
         if (user == null) {
             return failedFuture(new IllegalStateException("会话不存在"));
         }
+        if (!gateClient.isAuthenticated(sessionId)) {
+            // 若因先前 WS 断开导致进程内网关映射被清，先基于有效 Web 会话无感恢复绑定
+            gateClient.bind(sessionId, user.getUserId(), user.getUsername(), user.getNickname());
+        }
         if (gateClient.isAuthenticated(sessionId)) {
             return gateClient.sendAndWait(sessionId, messageId, request, 5);
         }

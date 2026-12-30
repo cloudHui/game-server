@@ -77,18 +77,24 @@ public class WsContext {
 
     /**
      * 移除物理连接与对应的业务会话绑定。
+     * <p>
+     * 仅当关闭的物理连接仍是当前会话绑定的最新连接时才清除 {@code wsBySession}，
+     * 防止旧标签页断连竞态误删新重连好的有效 WebSocket 会话。
      *
      * @param ws WebSocket 物理连接会话
+     * @return 若本次移除的是该会话当前活跃连接则返回其 sessionId，否则返回 null
      */
-    public void remove(WebSocketSession ws) {
+    public String remove(WebSocketSession ws) {
         if (ws == null) {
-            return;
+            return null;
         }
-        decoratedSessions.remove(ws.getId());
+        WebSocketSession removedDecorator = decoratedSessions.remove(ws.getId());
         String sessionId = sessionMapping.remove(ws.getId());
-        if (sessionId != null) {
-            wsBySession.remove(sessionId);
+        if (sessionId == null) {
+            return null;
         }
+        WebSocketSession expected = removedDecorator != null ? removedDecorator : ws;
+        return wsBySession.remove(sessionId, expected) ? sessionId : null;
     }
 
     /**
