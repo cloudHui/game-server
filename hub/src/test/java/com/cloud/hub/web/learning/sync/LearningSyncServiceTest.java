@@ -205,11 +205,57 @@ public class LearningSyncServiceTest {
             Map<String, Object> loaded = legacySvc.getProgress(2001L);
             Map<String, Integer> done = (Map<String, Integer>) loaded.get("done");
             List<?> decks = (List<?>) loaded.get("decks");
+            Map<String, Object> stickers = (Map<String, Object>) loaded.get("stickers");
             assertEquals(Integer.valueOf(2), done.get("kids:abc"));
             assertTrue(decks.isEmpty());
+            assertEquals("castle", stickers.get("scene"));
         } finally {
             legacyRepo.close();
         }
+    }
+
+    /**
+     * 验证宝宝星星贴纸墙双端收藏并集、摆放覆盖与摘要统计。
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testStickerWallSync() throws Exception {
+        Map<String, Object> p1 = new LinkedHashMap<>();
+        Map<String, Object> s1 = new LinkedHashMap<>();
+        s1.put("scene", "garden");
+        s1.put("owned", Arrays.asList("unicorn", "crown"));
+        Map<String, Object> pos = new LinkedHashMap<>();
+        pos.put("id", "unicorn");
+        pos.put("x", 35);
+        pos.put("y", 42);
+        s1.put("placed", Collections.singletonList(pos));
+        p1.put("stickers", s1);
+        service.mergeAndSave(1004L, p1);
+
+        Map<String, Object> p2 = new LinkedHashMap<>();
+        Map<String, Object> s2 = new LinkedHashMap<>();
+        s2.put("scene", "ocean");
+        s2.put("owned", Collections.singletonList("rainbow"));
+        s2.put("placed", Collections.emptyList());
+        p2.put("stickers", s2);
+        p2.put("replaceStickers", true);
+        Map<String, Object> res = service.mergeAndSave(1004L, p2);
+
+        Map<String, Object> merged = (Map<String, Object>) res.get("stickers");
+        List<String> owned = (List<String>) merged.get("owned");
+        assertEquals(3, owned.size());
+        assertEquals("ocean", merged.get("scene"));
+        assertEquals(3, ((Map<String, Object>) res.get("summary")).get("stickerCount"));
+
+        // 模拟全新设备（默认 castle 且未贴纸）首次拉取同步：不得覆盖云端已保存的 ocean 场景
+        Map<String, Object> freshDevice = new LinkedHashMap<>();
+        Map<String, Object> sFresh = new LinkedHashMap<>();
+        sFresh.put("scene", "castle");
+        sFresh.put("owned", Collections.emptyList());
+        sFresh.put("placed", Collections.emptyList());
+        freshDevice.put("stickers", sFresh);
+        Map<String, Object> restored = service.mergeAndSave(1004L, freshDevice);
+        assertEquals("ocean", ((Map<String, Object>) restored.get("stickers")).get("scene"));
     }
 
     /** 构造整数映射辅助方法。 */

@@ -14,6 +14,8 @@
     var DAILY_COUNT_KEY = 'learn_daily_v2';
     /** 本地缓存键：家长自定义听写与题单列表（JSON 数组） */
     var CUSTOM_DECKS_KEY = 'learn_decks_v2';
+    /** 本地缓存键：宝宝星星贴纸墙数据（scene/owned/placed） */
+    var STICKERS_KEY = 'learn_stickers_v2';
     /** 本地缓存键：语音静音标记（'1' 表示静音，'0' 表示开启） */
     var VOICE_MUTE_KEY = 'learn_mute_v2';
     /** 错题本最多保留的条数，避免本地缓存无限膨胀 */
@@ -58,10 +60,11 @@
      * 若云同步模块已挂载则触发防抖上报
      * @param {boolean} [replaceWrongs=false] 是否包含错题删除操作
      * @param {boolean} [replaceDecks=false] 是否包含家长题单编辑/删除操作
+     * @param {boolean} [replaceStickers=false] 是否包含贴纸墙摆放变更
      */
-    function triggerSync(replaceWrongs, replaceDecks) {
+    function triggerSync(replaceWrongs, replaceDecks, replaceStickers) {
         if (win.LearnSync && typeof win.LearnSync.schedulePush === 'function') {
-            win.LearnSync.schedulePush(!!replaceWrongs, !!replaceDecks);
+            win.LearnSync.schedulePush(!!replaceWrongs, !!replaceDecks, !!replaceStickers);
         }
     }
 
@@ -199,25 +202,48 @@
      */
     function saveDecks(decks) {
         writeJson(CUSTOM_DECKS_KEY, Array.isArray(decks) ? decks : []);
-        triggerSync(false, true);
+        triggerSync(false, true, false);
+    }
+
+    /**
+     * 读取宝宝星星贴纸墙数据（场景、已解锁贴纸与墙面摆放）
+     * @returns {{scene: string, owned: Array<string>, placed: Array<Object>}} 贴纸墙对象
+     */
+    function getStickers() {
+        var raw = readJson(STICKERS_KEY, null) || {};
+        return {
+            scene: raw.scene || 'castle',
+            owned: Array.isArray(raw.owned) ? raw.owned : [],
+            placed: Array.isArray(raw.placed) ? raw.placed : []
+        };
+    }
+
+    /**
+     * 保存宝宝星星贴纸墙并触发云同步
+     * @param {Object} wall 贴纸墙对象
+     */
+    function saveStickers(wall) {
+        writeJson(STICKERS_KEY, wall || { scene: 'castle', owned: [], placed: [] });
+        triggerSync(false, false, true);
     }
 
     /**
      * 导出当前完整学习快照供 LearnSync 上传云端合并
-     * @returns {{done: Object, wrongs: Array, daily: Object, decks: Array}} 快照对象
+     * @returns {{done: Object, wrongs: Array, daily: Object, decks: Array, stickers: Object}} 快照对象
      */
     function getSnapshot() {
         return {
             done: readJson(DONE_COUNT_KEY, {}),
             wrongs: readJson(WRONG_BOOK_KEY, []),
             daily: readJson(DAILY_COUNT_KEY, {}),
-            decks: readJson(CUSTOM_DECKS_KEY, [])
+            decks: readJson(CUSTOM_DECKS_KEY, []),
+            stickers: getStickers()
         };
     }
 
     /**
      * 将云端合并后的最新快照写回本机缓存
-     * @param {Object} cloudData 服务端返回的合并数据 {done, wrongs, daily, decks}
+     * @param {Object} cloudData 服务端返回的合并数据 {done, wrongs, daily, decks, stickers}
      */
     function applyCloudSnapshot(cloudData) {
         if (!cloudData || typeof cloudData !== 'object') return;
@@ -225,6 +251,7 @@
         if (Array.isArray(cloudData.wrongs)) writeJson(WRONG_BOOK_KEY, cloudData.wrongs);
         if (cloudData.daily && typeof cloudData.daily === 'object') writeJson(DAILY_COUNT_KEY, cloudData.daily);
         if (Array.isArray(cloudData.decks)) writeJson(CUSTOM_DECKS_KEY, cloudData.decks);
+        if (cloudData.stickers && typeof cloudData.stickers === 'object') writeJson(STICKERS_KEY, cloudData.stickers);
     }
 
     /**
@@ -256,6 +283,8 @@
         removeWrong: removeWrong,
         getDecks: getDecks,
         saveDecks: saveDecks,
+        getStickers: getStickers,
+        saveStickers: saveStickers,
         getSnapshot: getSnapshot,
         applyCloudSnapshot: applyCloudSnapshot,
         cheer: cheer

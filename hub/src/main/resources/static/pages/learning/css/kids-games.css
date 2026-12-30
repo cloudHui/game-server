@@ -1,0 +1,89 @@
+/* ==========================================================================
+ * 启蒙英语泡泡、公主换装小店、连点画布与节奏小鼓样式
+ * 由 kids-fun.css 统一引入
+ * ========================================================================== */
+
+/* 英语听音戳泡泡舞台 */
+.kf-bubble-stage {
+    position: relative;
+    width: 100%;
+    height: 360px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #e0f2fe 0%, #f0fdf4 100%);
+    border: 2px solid #bae6fd;
+    overflow: hidden;
+}
+.kf-bubble {
+    position: absolute;
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, .9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(14, 165, 233, .22), inset 0 -6px 12px rgba(255, 255, 255, .45);
+    animation: kfFloat 3s ease-in-out infinite alternate;
+    transition: transform .15s, opacity .2s;
+}
+.kf-bubble:active { transform: scale(1.18); }
+.kf-bubble.popped { transform: scale(1.45); opacity: 0; pointer-events: none; }
+.kf-bubble .b-ico { font-size: 36px; line-height: 1; }
+.kf-bubble .b-txt { font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+@keyframes kfFloat { from { transform: translateY(0); } to { transform: translateY(-14px); } }
+
+/* 双语公主换装与小店货架 */
+.kf-princess-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 290px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #fdf2f8 0%, #eff6ff 100%);
+    border: 2px solid #fbcfe8;
+    padding: 16px;
+}
+.kf-hat-icon { font-size: 42px; margin-bottom: -12px; }
+.kf-choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.kf-choice-item {
+    padding: 10px 6px;
+    border-radius: 12px;
+    border: 2px solid #e2e8f0;
+    background: #fff;
+    cursor: pointer;
+    text-align: center;
+}
+.kf-choice-item.active { border-color: #ec4899; background: #fdf2f8; }
+.kf-choice-ico { font-size: 32px; line-height: 1.15; }
+.kf-choice-ico.is-locked { opacity: .25; }
+
+/* 通用启蒙 Canvas 舞台与三轨小鼓 */
+.kf-canvas-box { width: 100%; display: flex; justify-content: center; }
+.kf-canvas {
+    width: 100%;
+    max-width: 560px;
+    height: auto;
+    border-radius: 16px;
+    border: 2px solid #cbd5e1;
+    background: #fff;
+    touch-action: none;
+}
+.kf-drum-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+.kf-drum {
+    padding: 16px 8px;
+    border-radius: 18px;
+    border: none;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 6px 0 rgba(15, 23, 42, .2);
+    transition: transform .08s;
+}
+.kf-drum:active, .kf-drum.hit { transform: translateY(4px) scale(.97); }
+.kf-drum.lane-0 { background: #ec4899; }
+.kf-drum.lane-1 { background: #f59e0b; }
+.kf-drum.lane-2 { background: #0ea5e9; }

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>英语趣味游乐场 · 启蒙乐园</title>
+    <link rel="icon" type="image/svg+xml" href="../../../../shared/app-icon.svg">
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/kids-fun.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🫧 英语趣味游乐场</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="bubble">🫧 听音戳泡泡</button>
+        <button type="button" class="mc-tab" data-tab="dress">👸 双语公主换装</button>
+        <button type="button" class="mc-tab" data-tab="shop">🧸 小熊双语小店</button>
+    </div>
+
+    <section class="mc-card" data-panel="bubble">
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="bubThemeSel" aria-label="选择泡泡词汇主题"></select>
+            <button type="button" class="lk-speak" id="btnBubSpeak">🔊 再听一遍</button>
+            <button type="button" class="mc-soft" id="btnBubNext">换一组泡泡</button>
+            <strong id="bubScore" class="lk-tag">⭐ 已戳对 0 个</strong>
+        </div>
+        <div class="qz-prompt" id="bubPrompt"></div>
+        <div class="kf-bubble-stage" id="bubStage"></div>
+        <div class="lk-msg mt-sm" id="bubMsg">听英文发音，戳破正确的彩色泡泡吧！</div>
+    </section>
+
+    <section data-panel="dress" hidden class="lk-full">
+        <div class="lk-split even">
+            <div class="mc-card">
+                <div class="kf-princess-stage" id="princessStage"></div>
+                <div class="mc-row mt-sm">
+                    <button type="button" class="lk-speak" id="btnDressSay">🔊 夸夸小公主</button>
+                    <button type="button" class="mc-soft" id="btnDressRand">✨ 随机换装</button>
+                </div>
+                <div class="lk-msg mt-sm" id="dressMsg">点右侧饰品帮小公主打扮，并听听英文怎么说！</div>
+            </div>
+            <div class="mc-card">
+                <div class="mc-row mb-sm" id="dressCats"></div>
+                <div class="kf-choice-grid" id="dressGrid"></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mc-card" data-panel="shop" hidden>
+        <div class="mc-row mb-sm">
+            <button type="button" class="lk-speak" id="btnShopSpeak">🔊 再听小顾客说</button>
+            <button type="button" class="mc-soft" id="btnShopNext">换一位顾客</button>
+            <strong id="shopScore" class="lk-tag">⭐ 已完成 0 单</strong>
+        </div>
+        <div class="qz-prompt" id="shopOrder"></div>
+        <div class="lk-msg mb-sm" id="shopMsg">听一听小顾客要什么、要几个，点下方货架递给它吧！</div>
+        <div class="kf-choice-grid" id="shopShelf"></div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="en-bubbles.js"></script>
+<script src="en-dress.js"></script>
+<script src="en-shop.js"></script>
+</body>
+</html>

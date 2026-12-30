@@ -31,6 +31,9 @@ public class LearningSyncService {
     /** 自定义题单列表反序列化类型 */
     private static final TypeReference<List<Map<String, Object>>> DECKS_TYPE =
             new TypeReference<List<Map<String, Object>>>() { };
+    /** 宝宝贴纸墙对象反序列化类型 */
+    private static final TypeReference<LinkedHashMap<String, Object>> STICKERS_TYPE =
+            new TypeReference<LinkedHashMap<String, Object>>() { };
 
     /** 学习进度 SQLite 仓储 */
     private final LearningSyncRepository repo;
@@ -61,13 +64,15 @@ public class LearningSyncService {
     public Map<String, Object> getProgress(long userId) throws Exception {
         LearningSyncRepository.ProgressRecord rec = repo.find(userId);
         if (rec == null) {
-            return buildView(new LinkedHashMap<>(), new ArrayList<>(), new LinkedHashMap<>(), new ArrayList<>(), 0L);
+            return buildView(new LinkedHashMap<>(), new ArrayList<>(), new LinkedHashMap<>(),
+                    new ArrayList<>(), SyncExtrasCodec.cleanStickers(null), 0L);
         }
         return buildView(
                 cleaner.readJson(rec.doneJson, INT_MAP_TYPE, new LinkedHashMap<>()),
                 cleaner.readJson(rec.wrongsJson, WRONGS_TYPE, new ArrayList<>()),
                 cleaner.readJson(rec.dailyJson, INT_MAP_TYPE, new LinkedHashMap<>()),
                 cleaner.readJson(rec.decksJson, DECKS_TYPE, new ArrayList<>()),
+                SyncExtrasCodec.cleanStickers(cleaner.readJson(rec.stickersJson, STICKERS_TYPE, new LinkedHashMap<>())),
                 rec.updatedAt);
     }
 
@@ -75,7 +80,7 @@ public class LearningSyncService {
      * 将客户端上报的本地快照与云端快照智能合并后落库并返回最新全量视图。
      *
      * @param userId  Hub 账号用户 ID
-     * @param payload 客户端上报字典（done / wrongs / daily / decks / replaceWrongs / replaceDecks）
+     * @param payload 客户端上报字典（done / wrongs / daily / decks / stickers / replace*）
      * @return 合并落库后的全量进度与家长摘要视图
      * @throws Exception 落库失败时抛出
      */
@@ -89,19 +94,25 @@ public class LearningSyncService {
                 ? new LinkedHashMap<>() : cleaner.readJson(existing.dailyJson, INT_MAP_TYPE, new LinkedHashMap<>());
         List<Map<String, Object>> cloudDecks = existing == null
                 ? new ArrayList<>() : cleaner.readJson(existing.decksJson, DECKS_TYPE, new ArrayList<>());
+        Map<String, Object> cloudStickers = existing == null
+                ? SyncExtrasCodec.cleanStickers(null)
+                : SyncExtrasCodec.cleanStickers(cleaner.readJson(existing.stickersJson, STICKERS_TYPE, new LinkedHashMap<>()));
 
         Map<String, Object> safePayload = payload == null ? Collections.emptyMap() : payload;
         Map<String, Integer> clientDone = cleaner.cleanIntMap(safePayload.get("done"), SyncDataCleaner.MAX_DONE_KEYS);
         Map<String, Integer> clientDaily = cleaner.cleanDaily(safePayload.get("daily"));
         List<Map<String, String>> clientWrongs = cleaner.cleanWrongs(safePayload.get("wrongs"));
-        List<Map<String, Object>> clientDecks = cleaner.cleanDecks(safePayload.get("decks"));
+        List<Map<String, Object>> clientDecks = SyncExtrasCodec.cleanDecks(safePayload.get("decks"));
+        Map<String, Object> clientStickers = SyncExtrasCodec.cleanStickers(safePayload.get("stickers"));
 
         Map<String, Integer> mergedDone = SyncDataMerger.mergeMax(cloudDone, clientDone, SyncDataCleaner.MAX_DONE_KEYS);
         Map<String, Integer> mergedDaily = SyncDataMerger.mergeRecentDaily(cloudDaily, clientDaily);
         List<Map<String, String>> mergedWrongs = Boolean.TRUE.equals(safePayload.get("replaceWrongs"))
                 ? clientWrongs : SyncDataMerger.mergeWrongs(clientWrongs, cloudWrongs);
         List<Map<String, Object>> mergedDecks = Boolean.TRUE.equals(safePayload.get("replaceDecks"))
-                ? clientDecks : SyncDataMerger.mergeDecks(clientDecks, cloudDecks);
+                ? clientDecks : SyncExtrasCodec.mergeDecks(clientDecks, cloudDecks);
+        Map<String, Object> mergedStickers = SyncExtrasCodec.mergeStickers(
+                clientStickers, cloudStickers, Boolean.TRUE.equals(safePayload.get("replaceStickers")));
 
         long now = System.currentTimeMillis();
         repo.upsert(new LearningSyncRepository.ProgressRecord(
@@ -110,22 +121,25 @@ public class LearningSyncService {
                 mapper.writeValueAsString(mergedWrongs),
                 mapper.writeValueAsString(mergedDaily),
                 mapper.writeValueAsString(mergedDecks),
+                mapper.writeValueAsString(mergedStickers),
                 now));
-        return buildView(mergedDone, mergedWrongs, mergedDaily, mergedDecks, now);
+        return buildView(mergedDone, mergedWrongs, mergedDaily, mergedDecks, mergedStickers, now);
     }
 
     /**
      * 组装前端与大厅共用的响应视图结构。
      */
     private Map<String, Object> buildView(Map<String, Integer> done, List<Map<String, String>> wrongs,
-                                          Map<String, Integer> daily, List<Map<String, Object>> decks, long updatedAt) {
+                                          Map<String, Integer> daily, List<Map<String, Object>> decks,
+                                          Map<String, Object> stickers, long updatedAt) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("done", done);
         view.put("wrongs", wrongs);
         view.put("daily", daily);
         view.put("decks", decks);
+        view.put("stickers", stickers);
         view.put("updatedAt", updatedAt);
-        view.put("summary", SyncDataMerger.buildSummary(done, wrongs, daily, decks));
+        view.put("summary", SyncDataMerger.buildSummary(done, wrongs, daily, decks, stickers));
         return view;
     }
 }

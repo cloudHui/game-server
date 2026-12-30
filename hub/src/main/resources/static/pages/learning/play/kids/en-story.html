@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>英文分级绘本与经典童谣 · 启蒙乐园</title>
+    <link rel="icon" type="image/svg+xml" href="../../../../shared/app-icon.svg">
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/kids-fun.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>📚 英文分级绘本与童谣</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="book">📖 分级绘本 (24篇)</button>
+        <button type="button" class="mc-tab" data-tab="song">🎵 经典英文童谣 (16首)</button>
+    </div>
+
+    <section class="mc-card">
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="enLevelSel" aria-label="按级别筛选"></select>
+            <select class="mc-soft" id="enItemSel" aria-label="选择绘本或童谣"></select>
+            <select class="mc-soft" id="enReadMode" aria-label="朗读与字幕模式">
+                <option value="en-cn">🇺🇸 纯英朗读 + 中英字幕</option>
+                <option value="bilingual">🌐 中英双语连读</option>
+                <option value="en-only">🎧 纯英磨耳朵 (隐藏中文)</option>
+            </select>
+            <button type="button" class="mc-primary" id="btnEnReadAll">▶ 一键连读</button>
+            <button type="button" class="mc-soft" id="btnEnStop">⏹ 停止</button>
+            <button type="button" class="mc-soft" id="btnEnNext">下一篇 ▶</button>
+        </div>
+
+        <div class="qz-prompt" id="enTitleBox"></div>
+        <div id="enLinesBox" class="lk-list mb-sm"></div>
+        <div id="enQaBox" hidden></div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="../../js/line-reader.js"></script>
+<script src="en-story.js"></script>
+</body>
+</html>

@@ -60,8 +60,10 @@ public class LearningSyncRepository {
                     + "wrongs_json TEXT NOT NULL, "
                     + "daily_json TEXT NOT NULL, "
                     + "decks_json TEXT NOT NULL DEFAULT '[]', "
+                    + "stickers_json TEXT NOT NULL DEFAULT '{}', "
                     + "updated_at INTEGER NOT NULL)");
-            ensureDecksColumn(stmt);
+            ensureColumn(stmt, "decks_json", "'[]'");
+            ensureColumn(stmt, "stickers_json", "'{}'");
         }
     }
 
@@ -83,7 +85,7 @@ public class LearningSyncRepository {
      * @throws SQLException 查询失败时抛出
      */
     public ProgressRecord find(long userId) throws SQLException {
-        String sql = "SELECT user_id, done_json, wrongs_json, daily_json, decks_json, updated_at "
+        String sql = "SELECT user_id, done_json, wrongs_json, daily_json, decks_json, stickers_json, updated_at "
                 + "FROM learning_progress_v2 WHERE user_id = ?";
         try (Connection conn = open(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setLong(1, userId);
@@ -97,25 +99,27 @@ public class LearningSyncRepository {
                         rs.getString("wrongs_json"),
                         rs.getString("daily_json"),
                         rs.getString("decks_json"),
+                        rs.getString("stickers_json"),
                         rs.getLong("updated_at"));
             }
         }
     }
 
     /**
-     * 插入或覆盖更新指定用户的云端学习进度与自定义题单快照。
+     * 插入或覆盖更新指定用户的云端学习进度、自定义题单与贴纸墙快照。
      *
      * @param record 待保存的进度快照
      * @throws SQLException 写入失败时抛出
      */
     public void upsert(ProgressRecord record) throws SQLException {
-        String sql = "INSERT INTO learning_progress_v2(user_id, done_json, wrongs_json, daily_json, decks_json, updated_at) "
-                + "VALUES(?, ?, ?, ?, ?, ?) "
+        String sql = "INSERT INTO learning_progress_v2(user_id, done_json, wrongs_json, daily_json, decks_json, stickers_json, updated_at) "
+                + "VALUES(?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT(user_id) DO UPDATE SET "
                 + "done_json = excluded.done_json, "
                 + "wrongs_json = excluded.wrongs_json, "
                 + "daily_json = excluded.daily_json, "
                 + "decks_json = excluded.decks_json, "
+                + "stickers_json = excluded.stickers_json, "
                 + "updated_at = excluded.updated_at";
         try (Connection conn = open(); PreparedStatement stmt = conn.prepareStatement(sql)) {
             stmt.setLong(1, record.userId);
@@ -123,17 +127,18 @@ public class LearningSyncRepository {
             stmt.setString(3, record.wrongsJson);
             stmt.setString(4, record.dailyJson);
             stmt.setString(5, record.decksJson == null ? "[]" : record.decksJson);
-            stmt.setLong(6, record.updatedAt);
+            stmt.setString(6, record.stickersJson == null ? "{}" : record.stickersJson);
+            stmt.setLong(7, record.updatedAt);
             stmt.executeUpdate();
         }
     }
 
     /**
-     * 兼容历史已创建的表：若缺少 decks_json 列则自动补齐。
+     * 兼容历史已创建的表：若缺少新增扩展列则自动无损补齐。
      */
-    private void ensureDecksColumn(Statement stmt) {
+    private void ensureColumn(Statement stmt, String colName, String defaultSql) {
         try {
-            stmt.execute("ALTER TABLE learning_progress_v2 ADD COLUMN decks_json TEXT NOT NULL DEFAULT '[]'");
+            stmt.execute("ALTER TABLE learning_progress_v2 ADD COLUMN " + colName + " TEXT NOT NULL DEFAULT " + defaultSql);
         } catch (SQLException ignored) {
             // 列已存在时会抛出 duplicate column name，属于正常情况直接忽略
         }
@@ -163,16 +168,19 @@ public class LearningSyncRepository {
         public final String dailyJson;
         /** 家长自定义听写与题单列表 JSON */
         public final String decksJson;
+        /** 宝宝星星贴纸墙 JSON（scene/owned/placed） */
+        public final String stickersJson;
         /** 最近同步时间戳（毫秒） */
         public final long updatedAt;
 
         public ProgressRecord(long userId, String doneJson, String wrongsJson, String dailyJson,
-                              String decksJson, long updatedAt) {
+                              String decksJson, String stickersJson, long updatedAt) {
             this.userId = userId;
             this.doneJson = doneJson;
             this.wrongsJson = wrongsJson;
             this.dailyJson = dailyJson;
             this.decksJson = decksJson;
+            this.stickersJson = stickersJson;
             this.updatedAt = updatedAt;
         }
     }

@@ -11,10 +11,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * 学习云同步数据清洗与 JSON 反序列化辅助类。
+ * 学习云同步核心数据清洗与 JSON 反序列化辅助类。
  * <p>
- * 负责将客户端上报的原始载荷裁剪、去重并转为安全结构，同时统一封装 JSON 解析兜底逻辑，
- * 避免在业务服务中堆砌重复的类型转换与边界防御代码。
+ * 负责通用泛型 JSON 容错解析、基础练习计数/每日打卡/错题本清洗以及基本类型安全转换；
+ * 自定义题单与贴纸墙清洗已拆分至 {@link SyncExtrasCodec}。
  *
  * @author cloud
  */
@@ -24,10 +24,6 @@ final class SyncDataCleaner {
     static final int MAX_WRONGS = 60;
     /** 练习模块键最大数量上限 */
     static final int MAX_DONE_KEYS = 300;
-    /** 单用户最多保存的家长自定义题单套数 */
-    static final int MAX_DECKS = 30;
-    /** 单套自定义题单最多包含的词条/题目数 */
-    static final int MAX_DECK_ITEMS = 80;
 
     /** 共用 JSON 序列化器 */
     private final ObjectMapper mapper;
@@ -42,7 +38,7 @@ final class SyncDataCleaner {
     }
 
     /**
-     * 通用安全反序列化：空串或格式损坏时返回指定兜底对象，避免重复编写 try-catch。
+     * 通用安全反序列化：空串或格式损坏时返回指定兜底对象。
      *
      * @param json     原始 JSON 文本
      * @param typeRef  目标泛型类型描述
@@ -141,70 +137,6 @@ final class SyncDataCleaner {
             out.add(row);
         }
         return out;
-    }
-
-    /**
-     * 清洗家长自定义听写题单列表，防御超大载荷与非法字段。
-     *
-     * @param raw 原始对象
-     * @return 清洗后的题单列表
-     */
-    @SuppressWarnings("unchecked")
-    List<Map<String, Object>> cleanDecks(Object raw) {
-        List<Map<String, Object>> out = new ArrayList<>();
-        if (!(raw instanceof List)) {
-            return out;
-        }
-        Set<String> seenIds = new HashSet<>();
-        for (Object elem : (List<Object>) raw) {
-            if (out.size() >= MAX_DECKS || !(elem instanceof Map)) {
-                continue;
-            }
-            Map<Object, Object> src = (Map<Object, Object>) elem;
-            String id = safeText(src.get("id"), 48);
-            String title = safeText(src.get("title"), 48);
-            List<Map<String, String>> items = cleanDeckItems(src.get("items"));
-            if (id.isEmpty() || title.isEmpty() || items.isEmpty() || !seenIds.add(id)) {
-                continue;
-            }
-            Map<String, Object> deck = new LinkedHashMap<>();
-            deck.put("id", id);
-            deck.put("title", title);
-            deck.put("lang", "en-US".equals(safeText(src.get("lang"), 12)) ? "en-US" : "zh-CN");
-            deck.put("updatedAt", Math.max(0L, safeLong(src.get("updatedAt"))));
-            deck.put("items", items);
-            out.add(deck);
-        }
-        return out;
-    }
-
-    /**
-     * 清洗单套题单内的词条列表（每条含 q 正面/朗读项与 a 释义/提示）。
-     *
-     * @param raw 原始词条列表
-     * @return 清洗后的词条列表
-     */
-    @SuppressWarnings("unchecked")
-    private List<Map<String, String>> cleanDeckItems(Object raw) {
-        List<Map<String, String>> items = new ArrayList<>();
-        if (!(raw instanceof List)) {
-            return items;
-        }
-        for (Object elem : (List<Object>) raw) {
-            if (items.size() >= MAX_DECK_ITEMS || !(elem instanceof Map)) {
-                continue;
-            }
-            Map<Object, Object> src = (Map<Object, Object>) elem;
-            String q = safeText(src.get("q"), 120);
-            if (q.isEmpty()) {
-                continue;
-            }
-            Map<String, String> row = new LinkedHashMap<>();
-            row.put("q", q);
-            row.put("a", safeText(src.get("a"), 160));
-            items.add(row);
-        }
-        return items;
     }
 
     /** 安全截取非空字符串并限制最大长度。 */

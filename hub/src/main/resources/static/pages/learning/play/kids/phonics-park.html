@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>26 字母自然拼读与描红园 · 启蒙乐园</title>
+    <link rel="icon" type="image/svg+xml" href="../../../../shared/app-icon.svg">
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/kids-fun.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🔤 26 字母自然拼读园</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="board">🔤 26 字母点读</button>
+        <button type="button" class="mc-tab" data-tab="trace">✍️ 字母描红</button>
+        <button type="button" class="mc-tab" data-tab="train">🚂 CVC 拼读火车</button>
+        <button type="button" class="mc-tab" data-tab="song">🎵 ABC 字母歌</button>
+    </div>
+
+    <section class="mc-card" data-panel="board">
+        <div class="qz-prompt" id="phDetail"></div>
+        <div class="kf-word-row mb-sm" id="phWords"></div>
+        <div class="kf-alpha-grid" id="phGrid"></div>
+    </section>
+
+    <section class="mc-card" data-panel="trace" hidden>
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="trLetterSel" aria-label="选择描红字母"></select>
+            <select class="mc-soft" id="trCaseSel" aria-label="大小写切换">
+                <option value="both">大小写对照 (Aa)</option>
+                <option value="upper">大写字母 (A)</option>
+                <option value="lower">小写字母 (a)</option>
+            </select>
+            <button type="button" class="lk-speak" id="btnTrSpeak">🔊 听发音</button>
+            <button type="button" class="mc-soft" id="btnTrClear">🧹 重写</button>
+            <button type="button" class="mc-primary" id="btnTrNext">下一个 ▶</button>
+        </div>
+        <div class="kf-canvas-box">
+            <canvas class="kf-canvas" id="trCanvas" width="440" height="280"></canvas>
+        </div>
+        <div class="lk-msg mt-sm" id="trMsg">跟着虚线描一描，写完点「下一个」换新字母！</div>
+    </section>
+
+    <section class="mc-card" data-panel="train" hidden>
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="cvcVowel" aria-label="按元音筛选">
+                <option value="all">全部短元音 (30词)</option>
+                <option value="a">短元音 a (cat/hat)</option>
+                <option value="e">短元音 e (bed/red)</option>
+                <option value="i">短元音 i (pig/six)</option>
+                <option value="o">短元音 o (dog/box)</option>
+                <option value="u">短元音 u (sun/bus)</option>
+            </select>
+            <button type="button" class="lk-speak" id="btnTrainBlend">🔊 拼读示范</button>
+            <button type="button" class="mc-primary" id="btnTrainNext">换一列小火车 ▶</button>
+        </div>
+        <div class="qz-prompt" id="trainPrompt"></div>
+        <div class="kf-train" id="trainSlots"></div>
+        <div class="lk-msg mb-sm" id="trainMsg">点下方字母车厢，拼出小动物或物品吧！</div>
+        <div class="mc-row" id="trainPool"></div>
+    </section>
+
+    <section class="mc-card" data-panel="song" hidden>
+        <div class="qz-prompt">
+            <div class="qz-big" id="songBanner">🎵 点「播放字母歌」跟着节奏一起唱！</div>
+            <div class="qz-sub">点击下方任意字母也可以单独听发音</div>
+        </div>
+        <div class="mc-row mb-sm">
+            <button type="button" class="mc-primary" id="btnSongPlay">▶ 播放 ABC 字母歌</button>
+            <button type="button" class="mc-soft" id="btnSongStop">⏹ 停止</button>
+        </div>
+        <div class="kf-alpha-grid" id="songGrid"></div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="phonics-trace.js"></script>
+<script src="phonics-train.js"></script>
+<script src="phonics-park.js"></script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>宝宝星星贴纸墙 · 启蒙乐园</title>
+    <link rel="icon" type="image/svg+xml" href="../../../../shared/app-icon.svg">
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/kids-fun.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>🏅 宝宝星星贴纸墙</h1>
+    <div class="mc-bar-right">
+        <span id="wallSyncHint" class="lk-sync-hint">☁ 云端同步</span>
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <section class="mc-card">
+        <div class="qz-head mb-sm">
+            <strong id="starBanner">⭐ 累计星星：0 颗 · 可抽贴纸 1 次</strong>
+            <div class="mc-row">
+                <button type="button" class="mc-primary" id="btnDrawSticker">🎁 抽一枚新贴纸</button>
+                <select class="mc-soft" id="wallSceneSel" aria-label="切换贴纸墙场景">
+                    <option value="castle">🦄 独角兽城堡</option>
+                    <option value="garden">🌸 彩虹花园</option>
+                    <option value="ocean">🌊 海洋乐园</option>
+                </select>
+                <button type="button" class="mc-soft" id="btnClearWall">🧹 清空墙面</button>
+            </div>
+        </div>
+        <div class="lk-msg mb-sm" id="wallMsg">每完成 3 次学习就能抽 1 枚新贴纸（首次赠送 1 枚）！先选下方已拥有贴纸，再点墙面任意处贴上去吧！</div>
+        <div class="kf-wall-stage scene-castle" id="wallStage"></div>
+    </section>
+
+    <section class="mc-card">
+        <div class="qz-head mb-sm">
+            <strong id="ownedHeading">🎀 我的贴纸收藏册 (0 / 24)</strong>
+            <span class="mc-tip">点选一枚贴纸后，点上面贴纸墙即可粘贴；点墙上的贴纸可揭下</span>
+        </div>
+        <div class="kf-choice-grid" id="stickerShelf"></div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="sticker-wall.js"></script>
+</body>
+</html>

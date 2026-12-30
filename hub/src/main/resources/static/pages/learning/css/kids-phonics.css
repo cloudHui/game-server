@@ -1,0 +1,58 @@
+/* ==========================================================================
+ * 启蒙自然拼读、字母墙、CVC 拼读小火车与英文绘本双语行样式
+ * 由 kids-fun.css 统一引入
+ * ========================================================================== */
+
+/* A–Z 字母点读与字母歌网格 */
+.kf-alpha-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; }
+.kf-alpha-btn {
+    padding: 10px 6px;
+    border-radius: 14px;
+    border: 2px solid #e2e8f0;
+    background: #fff;
+    font-size: 20px;
+    font-weight: 800;
+    color: #0f172a;
+    cursor: pointer;
+    transition: transform .12s, background .15s, border-color .15s;
+}
+.kf-alpha-btn:hover { transform: translateY(-2px); border-color: var(--mc-accent, #ec4899); }
+.kf-alpha-btn.active { background: var(--mc-accent, #ec4899); color: #fff; border-color: transparent; transform: scale(1.06); }
+
+/* 字母例词三列卡片 */
+.kf-word-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+.kf-word-card {
+    padding: 12px 8px;
+    border-radius: 14px;
+    background: #fff7ed;
+    border: 2px solid #fed7aa;
+    text-align: center;
+    cursor: pointer;
+}
+.kf-word-card .kf-ico { font-size: 36px; display: block; }
+.kf-word-card strong { font-size: 18px; display: block; margin-top: 4px; color: #0f172a; }
+.kf-word-card span { font-size: 13px; color: #64748b; }
+
+/* CVC 拼读小火车车厢 */
+.kf-train { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 14px 0; }
+.kf-car {
+    min-width: 72px;
+    height: 76px;
+    border-radius: 16px;
+    border: 3px solid #38bdf8;
+    background: #e0f2fe;
+    font-size: 34px;
+    font-weight: 900;
+    color: #0369a1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+.kf-car.vowel { border-color: #f472b6; background: #fce7f3; color: #be185d; }
+.kf-car.slot { border-style: dashed; background: #f8fafc; color: #94a3b8; }
+.kf-car.filled { border-style: solid; }
+
+/* 英文绘本与童谣双语对照正文 */
+.kf-en-text { font-size: 19px; font-weight: 800; color: #0f172a; display: block; }
+.kf-cn-text { font-size: 14px; color: #64748b; display: block; margin-top: 2px; }

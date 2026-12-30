@@ -1,0 +1,54 @@
+{
+  "outfits": {
+    "hats": [
+      {"id":"crown","icon":"👑","en":"Golden crown","cn":"金色皇冠","color":"#f59e0b"},
+      {"id":"bow","icon":"🎀","en":"Pink bow","cn":"粉色蝴蝶结","color":"#ec4899"},
+      {"id":"flower","icon":"🌸","en":"Flower hairpin","cn":"花朵发卡","color":"#f472b6"},
+      {"id":"hat","icon":"👒","en":"Sun hat","cn":"遮阳草帽","color":"#eab308"},
+      {"id":"star","icon":"⭐","en":"Star clip","cn":"星星发夹","color":"#38bdf8"},
+      {"id":"magic","icon":"🦄","en":"Unicorn headband","cn":"独角兽发箍","color":"#a855f7"}
+    ],
+    "dresses": [
+      {"id":"pink","icon":"👗","en":"Pink dress","cn":"粉色连衣裙","color":"#f472b6"},
+      {"id":"blue","icon":"👗","en":"Blue dress","cn":"蓝色冰雪裙","color":"#38bdf8"},
+      {"id":"purple","icon":"👗","en":"Purple dress","cn":"紫色梦幻裙","color":"#a855f7"},
+      {"id":"yellow","icon":"👗","en":"Yellow dress","cn":"黄色公主裙","color":"#facc15"},
+      {"id":"red","icon":"👗","en":"Red dress","cn":"红色草莓裙","color":"#ef4444"},
+      {"id":"green","icon":"👗","en":"Green dress","cn":"绿色森林裙","color":"#22c55e"}
+    ],
+    "shoes": [
+      {"id":"glass","icon":"👠","en":"Crystal shoes","cn":"水晶小鞋","color":"#38bdf8"},
+      {"id":"pink","icon":"🩰","en":"Pink ballet shoes","cn":"粉色芭蕾鞋","color":"#f472b6"},
+      {"id":"red","icon":"👟","en":"Red sneakers","cn":"红色运动鞋","color":"#ef4444"},
+      {"id":"yellow","icon":"🥾","en":"Yellow boots","cn":"黄色小雨靴","color":"#eab308"}
+    ],
+    "pets": [
+      {"id":"cat","icon":"🐱","en":"Little cat","cn":"小猫咪"},
+      {"id":"rabbit","icon":"🐰","en":"White rabbit","cn":"小白兔"},
+      {"id":"unicorn","icon":"🦄","en":"Baby unicorn","cn":"小独角兽"},
+      {"id":"puppy","icon":"🐶","en":"Cute puppy","cn":"小狗狗"},
+      {"id":"butterfly","icon":"🦋","en":"Blue butterfly","cn":"蓝蝴蝶"},
+      {"id":"bear","icon":"🧸","en":"Teddy bear","cn":"泰迪小熊"}
+    ]
+  },
+  "shopItems": [
+    {"id":"apple","icon":"🍎","en":"red apple","plural":"red apples","cn":"红苹果"},
+    {"id":"banana","icon":"🍌","en":"yellow banana","plural":"yellow bananas","cn":"黄香蕉"},
+    {"id":"strawberry","icon":"🍓","en":"sweet strawberry","plural":"sweet strawberries","cn":"甜草莓"},
+    {"id":"cake","icon":"🎂","en":"pink cake","plural":"pink cakes","cn":"粉色蛋糕"},
+    {"id":"icecream","icon":"🍦","en":"ice cream","plural":"ice creams","cn":"冰淇淋"},
+    {"id":"milk","icon":"🥛","en":"warm milk","plural":"cups of milk","cn":"热牛奶"},
+    {"id":"dress","icon":"👗","en":"pretty dress","plural":"pretty dresses","cn":"漂亮裙子"},
+    {"id":"crown","icon":"👑","en":"shiny crown","plural":"shiny crowns","cn":"闪亮皇冠"},
+    {"id":"balloon","icon":"🎈","en":"red balloon","plural":"red balloons","cn":"红气球"},
+    {"id":"gift","icon":"🎁","en":"cute gift","plural":"cute gifts","cn":"可爱礼物"},
+    {"id":"flower","icon":"🌸","en":"pink flower","plural":"pink flowers","cn":"粉花朵"},
+    {"id":"cookie","icon":"🍪","en":"yummy cookie","plural":"yummy cookies","cn":"小饼干"}
+  ],
+  "customers": [
+    {"icon":"🐻","en":"Little Bear","cn":"小熊"},
+    {"icon":"🐰","en":"Little Rabbit","cn":"小兔子"},
+    {"icon":"🐱","en":"Little Cat","cn":"小花猫"},
+    {"icon":"🐼","en":"Little Panda","cn":"小熊猫"}
+  ]
+}

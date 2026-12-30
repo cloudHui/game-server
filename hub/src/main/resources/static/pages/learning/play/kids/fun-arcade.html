@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>连点成画与节奏拍拍乐 · 启蒙乐园</title>
+    <link rel="icon" type="image/svg+xml" href="../../../../shared/app-icon.svg">
+    <script src="../../../../shared/app-base.js"></script>
+    <script src="../../../../shared/mini-sound.js"></script>
+    <script src="../../../../shared/mini-kit.js"></script>
+    <script src="../../../../shared/mini-celebrate.js"></script>
+    <link rel="stylesheet" href="../../../../shared/mini-common.css">
+    <link rel="stylesheet" href="../../../../shared/mini-celebrate.css">
+    <link rel="stylesheet" href="../../css/base.css">
+    <link rel="stylesheet" href="../../css/cards.css">
+    <link rel="stylesheet" href="../../css/kids-fun.css">
+</head>
+<body>
+<header class="mc-bar">
+    <h1>✨ 连点成画 & 节奏拍拍乐</h1>
+    <div class="mc-bar-right">
+        <a class="mc-btn" id="backLink" href="../../index.html">返回乐园</a>
+    </div>
+</header>
+<main class="mc-wrap">
+    <div class="mc-tabs">
+        <button type="button" class="mc-tab active" data-tab="dots">✨ 字母/数字连点成画</button>
+        <button type="button" class="mc-tab" data-tab="drum">🥁 儿歌节奏拍拍乐</button>
+    </div>
+
+    <section class="mc-card" data-panel="dots">
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="dotShapeSel" aria-label="选择图案"></select>
+            <select class="mc-soft" id="dotLabelMode" aria-label="标号模式">
+                <option value="num">🔢 数字顺序 (1 → 2 → 3)</option>
+                <option value="abc">🔤 字母顺序 (A → B → C)</option>
+            </select>
+            <button type="button" class="mc-soft" id="btnDotReset">🧹 重连</button>
+            <button type="button" class="mc-primary" id="btnDotNext">换一幅画 ▶</button>
+        </div>
+        <div class="kf-canvas-box">
+            <canvas class="kf-canvas" id="dotCanvas" width="480" height="360"></canvas>
+        </div>
+        <div class="lk-msg mt-sm" id="dotMsg">点亮闪烁的小圆点，按顺序连出神秘图案吧！</div>
+    </section>
+
+    <section class="mc-card" data-panel="drum" hidden>
+        <div class="mc-row mb-sm">
+            <select class="mc-soft" id="drumSongSel" aria-label="选择儿歌"></select>
+            <button type="button" class="mc-primary" id="btnDrumStart">▶ 开始打鼓</button>
+            <button type="button" class="mc-soft" id="btnDrumStop">⏹ 停止</button>
+            <strong id="drumScore" class="lk-tag">⭐ 节拍得分 0</strong>
+        </div>
+        <div class="kf-canvas-box">
+            <canvas class="kf-canvas" id="drumCanvas" width="480" height="300"></canvas>
+        </div>
+        <div class="kf-drum-row">
+            <button type="button" class="kf-drum lane-0" data-lane="0" data-local="1">🩷 粉粉鼓 (1)</button>
+            <button type="button" class="kf-drum lane-1" data-lane="1" data-local="1">💛 暖暖鼓 (2)</button>
+            <button type="button" class="kf-drum lane-2" data-lane="2" data-local="1">💙 蓝蓝鼓 (3)</button>
+        </div>
+        <div class="lk-msg mt-sm" id="drumMsg">音符落到下面光圈附近时，拍对应的彩色小鼓（电脑也可按 1 / 2 / 3 键）！</div>
+    </section>
+</main>
+<script src="../../js/learn-kit.js"></script>
+<script src="../../js/learn-store.js"></script>
+<script src="../../js/learn-sync.js"></script>
+<script src="../../js/learn-ui.js"></script>
+<script src="dot-draw.js"></script>
+<script src="rhythm-drum.js"></script>
+</body>
+</html>

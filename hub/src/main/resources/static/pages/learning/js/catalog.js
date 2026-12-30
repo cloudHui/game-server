@@ -13,6 +13,11 @@ window.LEARN_CATALOG = {
         title: '🧸 启蒙乐园（3–6 岁）',
         desc: '大图标 · 语音陪伴 · 绘本故事/国学儿歌/幼小衔接拼音全覆盖',
         items: [
+            { icon: '🔤', tag: '自然拼读', title: '26字母自然拼读与描红', desc: 'A–Z 大小写点读与例词、四线三格字母描红、30 组 CVC 拼读小火车与 ABC 字母歌', href: 'play/kids/phonics-park.html' },
+            { icon: '📚', tag: '英文绘本', title: '英文分级绘本与童谣', desc: '24 篇 RAZ AA–B 双语分级绘本（纯英/双语/隐中文切换+问答）与 16 首英文童谣', href: 'play/kids/en-story.html' },
+            { icon: '🫧', tag: '英语趣玩', title: '戳泡泡 · 公主换装 · 小店', desc: '听音戳彩色词汇泡泡、双语公主换装打扮、小熊双语点单小店边玩边说英语', href: 'play/kids/en-play.html' },
+            { icon: '✨', tag: '趣味启蒙', title: '连点成画与节奏拍拍乐', desc: '10 幅数字/字母连点成画自动上色 + 6 首经典儿歌 3 轨彩色小鼓节奏游戏', href: 'play/kids/fun-arcade.html' },
+            { icon: '🏅', tag: '激励收藏', title: '宝宝星星贴纸墙', desc: '学习集星抽 24 枚独角兽/公主/萌宠贴纸，自由装扮 3 大梦幻场景（云同步）', href: 'play/kids/sticker-wall.html' },
             { icon: '📖', tag: '听读绘本', title: '睡前故事与国学儿歌', desc: '36 篇睡前童话好习惯故事（逐句连读+问答）与 36 篇儿歌/三字经/弟子规/节气歌', href: 'play/kids/story-rhyme.html' },
             { icon: '🔤', tag: '幼小衔接', title: '63 拼音看图点读园', desc: '23 声母 + 24 韵母 + 16 整体认读，象形口诀、标准跟读与听音闯关', href: 'play/kids/pinyin-kids.html' },
             { icon: '🌈', tag: '认知习惯', title: '认知 · 情绪 · 自然百科', desc: '10色8形配对、80物找不同、垃圾分类、安全习惯与 60 道情绪/自然百科', href: 'play/kids/cognition.html' },

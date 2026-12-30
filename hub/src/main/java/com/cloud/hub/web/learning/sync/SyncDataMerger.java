@@ -11,10 +11,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 学习云同步跨端合并与家长概况统计策略类。
+ * 学习云同步基础数据合并与家长概况统计策略类。
  * <p>
- * 负责练习次数取大值、最近 90 天打卡裁剪、错题并集去重、家长题单按时间戳合并，
- * 以及实时汇总今日/近 7 天学习概况供首页与大厅复用。
+ * 负责练习次数取大值、最近 90 天打卡裁剪、错题并集去重，以及近 7 天学习概况汇总；
+ * 自定义题单与贴纸墙合并已拆分至 {@link SyncExtrasCodec}。
  *
  * @author cloud
  */
@@ -84,44 +84,18 @@ final class SyncDataMerger {
     }
 
     /**
-     * 按题单 ID 合并双端家长自定义题单，同 ID 保留较新 updatedAt 版本。
+     * 计算今日练习、近 7 天活跃天数、总练习次数、错题数、题单数与已解锁贴纸数摘要。
      *
-     * @param clientDecks 客户端题单列表
-     * @param cloudDecks  云端题单列表
-     * @return 合并后的题单列表
-     */
-    static List<Map<String, Object>> mergeDecks(List<Map<String, Object>> clientDecks,
-                                                List<Map<String, Object>> cloudDecks) {
-        Map<String, Map<String, Object>> byId = new LinkedHashMap<>();
-        for (Map<String, Object> deck : cloudDecks) {
-            byId.put(String.valueOf(deck.get("id")), deck);
-        }
-        for (Map<String, Object> deck : clientDecks) {
-            String id = String.valueOf(deck.get("id"));
-            Map<String, Object> old = byId.get(id);
-            long newTs = SyncDataCleaner.safeLong(deck.get("updatedAt"));
-            long oldTs = old == null ? -1L : SyncDataCleaner.safeLong(old.get("updatedAt"));
-            if (old == null || newTs >= oldTs) {
-                if (old == null && byId.size() >= SyncDataCleaner.MAX_DECKS) {
-                    continue;
-                }
-                byId.put(id, deck);
-            }
-        }
-        return new ArrayList<>(byId.values());
-    }
-
-    /**
-     * 计算今日练习、近 7 天活跃天数、总练习次数、错题数与自定义题单数摘要。
-     *
-     * @param done   各模块累计完成次数
-     * @param wrongs 待复习错题列表
-     * @param daily  每日打卡次数
-     * @param decks  家长自定义题单列表
+     * @param done     各模块累计完成次数
+     * @param wrongs   待复习错题列表
+     * @param daily    每日打卡次数
+     * @param decks    家长自定义题单列表
+     * @param stickers 宝宝星星贴纸墙对象
      * @return 家长概况摘要字典
      */
     static Map<String, Object> buildSummary(Map<String, Integer> done, List<Map<String, String>> wrongs,
-                                            Map<String, Integer> daily, List<Map<String, Object>> decks) {
+                                            Map<String, Integer> daily, List<Map<String, Object>> decks,
+                                            Map<String, Object> stickers) {
         int totalDone = 0;
         for (Integer count : done.values()) {
             totalDone += Math.max(0, count == null ? 0 : count);
@@ -137,6 +111,8 @@ final class SyncDataMerger {
                 activeDays7d++;
             }
         }
+        int stickerCount = stickers != null && stickers.get("owned") instanceof List
+                ? ((List<?>) stickers.get("owned")).size() : 0;
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("totalDone", totalDone);
@@ -145,12 +121,11 @@ final class SyncDataMerger {
         summary.put("activeDays7d", activeDays7d);
         summary.put("wrongCount", wrongs.size());
         summary.put("deckCount", decks.size());
+        summary.put("stickerCount", stickerCount);
         return summary;
     }
 
-    /**
-     * 将去重后的错题条目依次追加至结果列表。
-     */
+    /** 将去重后的错题条目依次追加至结果列表。 */
     private static void appendUniqueWrongs(List<Map<String, String>> source,
                                            Set<String> seen, List<Map<String, String>> out) {
         for (Map<String, String> item : source) {
